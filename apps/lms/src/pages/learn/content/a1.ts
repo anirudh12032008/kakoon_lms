@@ -314,6 +314,7 @@ With R1 = R2 = R:   Q = (1/2) √(C1 / C2)`, caption: "Unity-gain Sallen-Key. Th
         "Pick the nearest E96 value: **R1 = R2 = 11.3 kΩ**.",
       ] },
       { t: "p", text: "Check: f0 = 1 / (2π × 11.3 kΩ × 14.14 nF) ≈ 996 Hz, 0.4% low, well inside the capacitor tolerance. Q is still exactly 0.707 because it depends only on the capacitor ratio. Solving the circuit's node equations numerically at 10 kHz gives -40.1 dB, exactly the 40 dB per decade promised. With 5% capacitors, expect f0 within about ±5%; buy 1% C0G capacitors if the corner matters." },
+      { t: "widget", id: "sallen-key" },
       { t: "p", text: "The op-amp needs GBW well above f0 × (something like 100) so its own roll-off does not shift the response, and it must handle the signal's range. An MCP6022 (10 MHz, RRIO) is a comfortable choice on 3.3 V. A known weakness of the Sallen-Key low-pass: at very high frequency the signal leaks through C1 into the op-amp output, whose impedance rises, so attenuation stops improving at around -50 to -60 dB. If you need deep rejection far above the corner, use multiple feedback." },
 
       { t: "h", text: "Multiple-feedback (MFB) low-pass" },

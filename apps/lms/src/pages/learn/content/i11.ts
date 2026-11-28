@@ -274,6 +274,7 @@ Binary (12 bytes): little-endian struct
         ["Parsing cost on the device", "Low", "Higher (ArduinoJson)", "Lowest (memcpy)"],
       ], caption: "Check: 1 048 576 / 43 200 = 24.3; / 72 000 = 14.6; / 17 280 = 60.7 days." },
       { t: "p", text: "Choose by who reads the data and how much there is. **CSV** is ideal for an SD card that a person pulls out and opens in a spreadsheet. **JSON** is the natural choice for messages to web services and MQTT dashboards, where readability and flexible fields matter more than bytes. **Binary** wins for queues on internal flash and for slow or metered links: LoRa (where every byte costs airtime), NB-IoT and satellite. When you use binary, always define the layout explicitly: fixed-width types, a stated byte order, packed structs, scaled integers instead of floats, and a format version number in a header so that future firmware can read old files." },
+      { t: "widget", id: "flash-wear" },
 
       { t: "h", text: "Appending records to LittleFS" },
       { t: "snippet", lang: "cpp", code: String.raw`// ESP32 DevKit, Arduino-ESP32 core 3.3.x. Append binary records to LittleFS

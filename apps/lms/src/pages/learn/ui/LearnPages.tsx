@@ -1,6 +1,6 @@
 import { Fragment, Suspense, lazy, useEffect, useId, useMemo, useState, type ComponentType, type ReactNode } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { ArrowLeft, ArrowRight, Check, ChevronRight, CircleCheck, Clock, Cpu, Lightbulb, ShieldAlert, SquarePen, TriangleAlert, Wrench } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check, ChevronRight, CircleCheck, Clock, Cpu, Lightbulb, NotebookPen, ShieldAlert, SquarePen, TriangleAlert, Wrench } from "lucide-react";
 import { DashboardHeader } from "@/pages/courses/ui/DashboardHeader";
 import { APP_NAME } from "@/shared/config/brand";
 import { useAuth } from "@/shared/auth/AuthContext";
@@ -18,6 +18,10 @@ import {
   CURRICULUM, LESSON_ORDER, findLesson, useLearnProgress, useReadingMode,
   type Block, type FlatBlock, type Lesson, type ModuleContent, type ModuleMeta, type Practice, type QuizItem,
 } from "../model/curriculum";
+import { useLessonNotes } from "../model/notes";
+import { LessonNotes } from "./LessonNotes";
+import { LessonSearch } from "./LessonSearch";
+import { ProgressBar } from "./ProgressBar";
 
 // Lesson text is split per module so the Learn page stays light.
 const CONTENT = import.meta.glob<{ default: ModuleContent }>("../content/*.ts");
@@ -39,6 +43,12 @@ function useDone(): Set<string> {
   const { user } = useAuth();
   const done = useLearnProgress((s) => s.byUser[user?.id ?? "guest"]);
   return useMemo(() => new Set(done ?? []), [done]);
+}
+
+function useNoted(): Set<string> {
+  const { user } = useAuth();
+  const notes = useLessonNotes((s) => s.byUser[user?.id ?? "guest"]);
+  return useMemo(() => new Set(Object.keys(notes ?? {})), [notes]);
 }
 
 /** Inline marks: **bold** and `code`. */
@@ -69,7 +79,7 @@ function BoardSelect() {
 }
 
 // ── Curriculum overview ─────────────────────────────────────────────────────
-function ModuleCard({ mod, number, done, grouped }: { mod: ModuleMeta; number: number; done: Set<string>; grouped?: boolean }) {
+function ModuleCard({ mod, number, done, noted, grouped }: { mod: ModuleMeta; number: number; done: Set<string>; noted: Set<string>; grouped?: boolean }) {
   const Title = grouped ? "h4" : "h3"; // keeps heading levels in order under a direction heading
   const lessons = mod.lessons ?? [];
   const finished = lessons.filter((l) => done.has(l.id)).length;
@@ -99,6 +109,11 @@ function ModuleCard({ mod, number, done, grouped }: { mod: ModuleMeta; number: n
                   ? <CircleCheck className="h-4 w-4 shrink-0 text-success-c" aria-label="Completed" />
                   : <span className="h-4 w-4 shrink-0 rounded-full border border-[var(--k-border-strong)]" aria-hidden="true" />}
                 <span className="flex-1 font-medium">{l.title}</span>
+                {noted.has(l.id) && (
+                  <span className="inline-flex shrink-0 items-center gap-1 rounded bg-raised px-1.5 py-0.5 text-[12px] font-semibold text-sub">
+                    <NotebookPen className="h-3.5 w-3.5" aria-hidden="true" /> Notes
+                  </span>
+                )}
                 <span className="shrink-0 text-xs text-sub">{l.minutes} min</span>
               </Link>
             </li>
@@ -129,6 +144,7 @@ function ModuleCard({ mod, number, done, grouped }: { mod: ModuleMeta; number: n
 export function LearnPage() {
   useTitle("Study plan");
   const done = useDone();
+  const noted = useNoted();
   const next = LESSON_ORDER.find((l) => !done.has(l.id));
   return (
     <div className="h-full overflow-y-auto bg-page">
@@ -143,15 +159,24 @@ export function LearnPage() {
             {done.size === 0 ? "Start the first lesson" : `Continue: ${next.title}`} <ArrowRight className="h-4 w-4" aria-hidden="true" />
           </Link>
         )}
+        <LessonSearch />
 
         {CURRICULUM.map((tier) => {
           let n = 0;
+          const tierLessons = tier.modules.flatMap((m) => m.lessons ?? []);
+          const tierDone = tierLessons.filter((l) => done.has(l.id)).length;
           return (
             <section key={tier.id} aria-labelledby={`tier-${tier.id}`} className="mt-12">
               <div className="border-b border-subtle pb-4">
                 <h2 id={`tier-${tier.id}`} className="text-2xl font-semibold text-body">{tier.title}</h2>
                 <p className="mt-1 text-sm leading-relaxed text-sub">{tier.blurb}</p>
                 <p className="mt-2 text-sm leading-relaxed text-sub"><span className="font-semibold text-body">How you study it: </span>{tier.how}</p>
+                {tierLessons.length > 0 && (
+                  <div className="mt-3 flex items-center gap-3">
+                    <ProgressBar done={tierDone} total={tierLessons.length} label={`${tier.title} progress`} className="flex-1" />
+                    <span className="shrink-0 text-[13px] font-semibold text-sub" aria-hidden="true">{tierDone} of {tierLessons.length} lessons</span>
+                  </div>
+                )}
                 {!tier.modules.some((m) => m.lessons?.length) && (
                   <p className="mt-2 text-[13px] font-semibold text-sub">Outline only for now. Lessons will open as they are written.</p>
                 )}
@@ -167,14 +192,14 @@ export function LearnPage() {
                       <h3 className="text-lg font-semibold text-body">{track.name}</h3>
                       <p className="mt-1 text-sm leading-relaxed text-sub">{track.blurb}</p>
                       <ol className="mt-4 space-y-4">
-                        {tier.modules.filter((m) => m.track === track.name).map((mod) => <ModuleCard key={mod.id} mod={mod} number={++n} done={done} grouped />)}
+                        {tier.modules.filter((m) => m.track === track.name).map((mod) => <ModuleCard key={mod.id} mod={mod} number={++n} done={done} noted={noted} grouped />)}
                       </ol>
                     </div>
                   ))}
                 </>
               ) : (
                 <ol className="mt-5 space-y-4">
-                  {tier.modules.map((mod) => <ModuleCard key={mod.id} mod={mod} number={++n} done={done} />)}
+                  {tier.modules.map((mod) => <ModuleCard key={mod.id} mod={mod} number={++n} done={done} noted={noted} />)}
                 </ol>
               )}
             </section>
@@ -458,21 +483,21 @@ export function LessonPage() {
   const done = useDone();
   const complete = useLearnProgress((s) => s.complete);
   const award = useGamification((s) => s.award);
-  const [lesson, setLesson] = useState<Lesson | null | "missing">(null);
-  const [quizPassed, setQuizPassed] = useState(false);
+  // Loaded content and quiz state are tagged with their lesson id, so a new lesson starts fresh without a reset.
+  const [loaded, setLoaded] = useState<{ id: string; lesson: Lesson | "missing" } | null>(null);
+  const [passedId, setPassedId] = useState<string | null>(null);
+  const quizPassed = passedId === lessonId;
+  const load = found && CONTENT[`../content/${found.mod.id}.ts`];
+  const lesson = !load ? "missing" : loaded?.id === lessonId ? loaded.lesson : null;
   useTitle(found?.meta.title ?? "Lesson");
 
   useEffect(() => {
-    setLesson(null);
-    setQuizPassed(false);
-    const load = found && CONTENT[`../content/${found.mod.id}.ts`];
-    if (!load) { setLesson("missing"); return; }
+    if (!load) return;
     let cancelled = false;
-    load().then((m) => { if (!cancelled) setLesson(m.default[lessonId] ?? "missing"); })
-      .catch(() => { if (!cancelled) setLesson("missing"); });
+    load().then((m) => { if (!cancelled) { setLoaded({ id: lessonId, lesson: m.default[lessonId] ?? "missing" }); setPassedId(null); } })
+      .catch(() => { if (!cancelled) setLoaded({ id: lessonId, lesson: "missing" }); });
     return () => { cancelled = true; };
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- reload only when the lesson changes
-  }, [lessonId]);
+  }, [load, lessonId]);
 
   const order = LESSON_ORDER.findIndex((l) => l.id === lessonId);
   const prev = LESSON_ORDER[order - 1];
@@ -498,6 +523,8 @@ export function LessonPage() {
         ) : (
           <article>
             <p className="mt-4 text-[13px] font-semibold text-sub">{found.tier.title} · {found.mod.title} · Lesson {found.index + 1} of {found.mod.lessons!.length}</p>
+            <ProgressBar done={found.mod.lessons!.filter((l) => done.has(l.id)).length} total={found.mod.lessons!.length}
+              label={`${found.mod.title} progress`} className="mt-2 max-w-xs" />
             <h1 className="mt-1 font-display text-3xl font-semibold text-body sm:text-4xl">{found.meta.title}</h1>
             <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-b border-subtle pb-4">
               <span className="flex items-center gap-1.5 text-sm text-sub"><Clock className="h-4 w-4" aria-hidden="true" /> About {found.meta.minutes} minutes</span>
@@ -531,7 +558,7 @@ export function LessonPage() {
                 {lesson.practice && <Section title="Practice"><PracticeCard practice={lesson.practice} /></Section>}
 
                 <Section title="Check your understanding">
-                  <Quiz key={lessonId} items={lesson.quiz} onAllCorrect={() => setQuizPassed(true)} />
+                  <Quiz key={lessonId} items={lesson.quiz} onAllCorrect={() => setPassedId(lessonId)} />
                 </Section>
 
                 <div className="mt-10 flex flex-wrap items-center justify-between gap-3 border-t border-subtle pt-6">
@@ -544,6 +571,8 @@ export function LessonPage() {
                     </button>
                   )}
                 </div>
+
+                <LessonNotes key={lessonId} userId={userId} lessonId={lessonId} />
               </div>
             )}
 

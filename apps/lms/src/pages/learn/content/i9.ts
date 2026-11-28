@@ -71,6 +71,8 @@ Max mech power    7.25e-3 × 1005.3 / 4 ≈ 1.82 W   (at about 100 rpm output, 0
       ], caption: "Figures from the ST L298, Toshiba TB6612FNG and TI DRV8833 datasheets." },
       { t: "p", text: "The L298N is everywhere because it is old, cheap and tolerant of high voltage. Its weakness is that it uses bipolar transistors, which have a roughly fixed saturation voltage instead of a small resistance. Two of them are in the current path, so at 1 A it drops around 2 V or more. On a 6 V supply, a motor driven through an L298N sees only about 4 V, and the chip turns about 2 W into heat, which is why the module needs a large heat sink. A MOSFET driver like the TB6612FNG drops about 0.5 V at 1 A and wastes about 0.5 W. For battery robots below 12 V, a MOSFET driver gives you noticeably more speed and run time from the same battery." },
 
+      { t: "widget", id: "dc-motor" },
+
       { t: "h", text: "PWM frequency" },
       { t: "p", text: "Speed is controlled by PWM: switching the bridge on and off fast, so the motor sees an average voltage of duty × V. The motor's inductance smooths the current between pulses. The frequency matters:" },
       { t: "list", items: [

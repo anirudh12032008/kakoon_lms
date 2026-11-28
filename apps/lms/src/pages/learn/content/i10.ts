@@ -941,6 +941,7 @@ Margin = P_rx - Sensitivity`, caption: "All terms in dB or dBm." },
 
 P_rx = 20 + 2 - 80.19 + 2 = -56.2 dBm`, caption: "No cable losses with on-board antennas." },
       { t: "p", text: "The ESP32 datasheet gives a receive sensitivity of about -73 dBm for the fastest 802.11n rate (MCS7) and about -98 dBm for the slowest 802.11b rate (1 Mbit/s). So the margin is -56.2 - (-73) = 16.8 dB at full speed and 41.8 dB at the slowest rate. Check: -56.2 + 73 = 16.8, and -56.2 + 98 = 41.8. (Strictly, the same datasheet gives the ESP32's transmit power as about 20 dBm only at 802.11b rates and about 14 dBm at MCS7, so the real full-speed margin is nearer 11 dB.) Two brick walls (very roughly 5 to 10 dB each) and a person's body (3 dB or more) can eat the 16.8 dB margin, and Wi-Fi then falls back to slower rates rather than failing outright. Engineers aim for a **fade margin** of 10 to 20 dB to cover such losses and fading." },
+      { t: "widget", id: "link-budget" },
 
       { t: "h", text: "Antennas and real-world range" },
       { t: "list", items: [

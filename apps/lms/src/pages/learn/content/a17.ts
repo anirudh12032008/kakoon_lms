@@ -315,6 +315,7 @@ Dequantise:        r = 0.031373 × (-32 - (-64)) = 0.031373 × 32 ≈ 1.0039
 Error              = 0.0039  ≤  s/2 ≈ 0.0157   ✓
 Check r = 0:       q = round(0) - 64 = -64 → r = s × 0 = 0.0 exactly  ✓`, caption: "The rounding error of any in-range value is at most half a step." },
       { t: "p", text: "**Check the ends too:** r = -2.0 gives round(-63.75) - 64 = -64 - 64 = -128, and r = 6.0 gives round(191.25) - 64 = 191 - 64 = 127. The whole range maps onto the int8 range with nothing clipped. TensorFlow Lite uses exactly this scheme for activations (asymmetric, per tensor), while weights are quantised **symmetrically** (z = 0, range ±max|w|) and **per channel**, with one scale per output channel of a convolution, because channels can have very different ranges." },
+      { t: "widget", id: "int8-quant" },
       { t: "p", text: "Inside the model, a layer multiplies int8 inputs by int8 weights, accumulates in int32, then rescales to the next layer's int8 using a fixed-point multiplier derived from s_in × s_w / s_out. No floats are needed at inference. The output is dequantised only at the very end if you want probabilities." },
 
       { t: "h", text: "Post-training quantisation in practice" },

@@ -63,6 +63,8 @@ void loop() {
       { t: "p", text: "The second classic: scaling an ADC reading to millivolts. `int mv = reading * 5000 / 1023;` With reading = 512 the product 512 × 5000 = 2,560,000 does not fit in 16 bits. Cast first: `uint32_t mv = (uint32_t)reading * 5000 / 1023;` gives 2,560,000 / 1023 = 2502 mV (integer division drops the .44). Check: 2502 / 5000 × 1023 ≈ 512. Correct." },
       { t: "note", kind: "tip", text: "Time arithmetic with millis() wraps after 2³² ms = 4,294,967,296 ms, about 49.7 days. Writing `if (millis() - start >= interval)` with all values `uint32_t` stays correct across the wrap, because unsigned subtraction wraps too. Writing `if (millis() >= start + interval)` breaks at the wrap." },
 
+      { t: "widget", id: "int-bits" },
+
       { t: "h", text: "Why not just use float?" },
       { t: "p", text: "The ATmega328P has no floating-point hardware. Every float add or multiply is a library routine of tens to hundreds of instructions, and the library itself costs about 1 to 2 KB of the Uno's 32 KB flash. A float also has only 24 bits of precision: 16,777,217 cannot be stored exactly, so a float counter stops incrementing at 16,777,216. The ESP32 has a single-precision FPU, so `float` is fast there, but `double` is still done in software." },
 

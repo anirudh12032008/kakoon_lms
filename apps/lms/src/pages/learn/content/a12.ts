@@ -50,6 +50,7 @@ v = 600 × (-0.05) + 240 = 210`, caption: "The ball appears at pixel (380, 210).
 x_d = x (1 + k1 r² + k2 r⁴ + k3 r⁶) + 2 p1 x y + p2 (r² + 2x²)
 y_d = y (1 + k1 r² + k2 r⁴ + k3 r⁶) + p1 (r² + 2y²) + 2 p2 x y`, caption: "Negative k1 gives barrel distortion, positive k1 pincushion." },
       { t: "p", text: "Once you know the coefficients you can **undistort** an image (or, much cheaper, just the handful of pixel coordinates you care about with `cv2.undistortPoints`), after which the clean pinhole formulas hold again." },
+      { t: "widget", id: "pinhole-camera" },
 
       { t: "h", text: "Calibrating with a checkerboard" },
       { t: "p", text: "Calibration needs points whose 3D positions you know and whose pixels you can find precisely. A flat printed checkerboard is ideal: the inner corners are on a perfect grid of known spacing, and corner positions can be found to a fraction of a pixel. You photograph the board in 10 to 20 different poses; OpenCV then searches for the K, distortion and per-image board poses that best explain every detected corner. The quantity it minimises is the **reprojection error**: the distance in pixels between where each corner was detected and where the model says it should appear." },

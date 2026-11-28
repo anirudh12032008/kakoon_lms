@@ -373,6 +373,7 @@ pressed           └─┘└─┘ └──┘└─────────�
       { t: "h", text: "Debouncing: count it once" },
       { t: "p", text: "The simplest cure is patience. As soon as the program sees the first 1 it acts, then **waits** long enough for the bouncing or the clap to be completely over before it looks again. For a button, about 50 ms is plenty. For a clap a longer wait is needed because the sound takes longer to die away." },
       { t: "note", kind: "tip", text: "The wait has a cost: the program is blind while it waits. A short wait still lets through the tail of the clap. A long one ignores a second clap that comes quickly. The value in the built-in project is a starting point for you to tune." },
+      { t: "widget", id: "button-bounce" },
 
       { t: "h", text: "Remembering with a variable" },
       { t: "p", text: "To toggle, the program must know whether the lamp is on right now. It keeps that in a variable called `lamp`: `0` means off and `1` means on. Each time a clap arrives it flips the variable with a small trick:" },

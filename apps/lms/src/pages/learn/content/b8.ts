@@ -61,6 +61,7 @@ const lessons: ModuleContent = {
         "**Nothing listed**: no device answered. This is a wiring or power problem, not a program problem.",
         "**More addresses than devices**: some modules contain two chips, which is normal.",
       ] },
+      { t: "widget", id: "i2c-bus-scan" },
     ],
     mistakes: [
       "**SDA and SCL swapped.** The scanner finds nothing. Swap the two wires and scan again.",

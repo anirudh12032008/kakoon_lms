@@ -159,6 +159,7 @@ try w = 0.34 mm:
   ln(1.258 / 0.307)     = ln(4.098) = 1.410
   Z0 ≈ 36.09 × 1.410    ≈ 50.9 Ω`, caption: "A 0.34 to 0.36 mm track on JLCPCB's standard four-layer build is close to 50 Ω." },
       { t: "p", text: "Solving the other way, w = 0.36 mm gives 49.1 Ω, so about 0.35 mm is 50 Ω on this stack-up by IPC-2141. That formula is an approximation, good to about ±5 to 10%. Before ordering a controlled-impedance board, check with a field solver (KiCad's Calculator Tools has a transmission line page, and JLCPCB's impedance calculator uses its own stack-up data) and order the impedance option so the fab measures and adjusts. On a two-layer 1.6 mm board, h ≈ 1.5 mm and a 50 Ω microstrip needs about 2.8 mm of track, which is why controlled impedance is a four-layer topic." },
+      { t: "widget", id: "microstrip-z0" },
 
       { t: "h", text: "Reflections and termination" },
       { t: "p", text: "When a wave travelling on a line of impedance Z0 reaches a load ZL, a fraction Γ of it reflects:" },

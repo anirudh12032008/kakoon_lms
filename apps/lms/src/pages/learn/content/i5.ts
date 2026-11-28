@@ -482,6 +482,7 @@ int main(void) {
   for (;;) { }
 }`, caption: "Arduino Uno: 50 Hz servo signal on D9 and a 1 kHz square wave on D11, with no Arduino functions. Connect D11 to D8 and run the input capture sketch on a second Uno to see 1000.0 Hz." },
       { t: "note", kind: "tip", text: "Mode numbers come from the waveform generation table in each timer's chapter of the datasheet. Timer1 mode 4 is CTC with TOP = OCR1A (WGM12 set), mode 14 is Fast PWM with TOP = ICR1 (WGM13, WGM12 and WGM11 set). Set the WGM bits from the table, never from memory." },
+      { t: "widget", id: "avr-timer" },
 
       { t: "deep", title: "Double buffering of OCR and why CTC can miss a match", blocks: [
         { t: "p", text: "In the PWM modes, writing OCRnx does not change the compare value immediately. The new value waits in a buffer and is copied in at TOP (Fast PWM) or at TOP for phase-correct mode (BOTTOM in phase and frequency correct mode). This **double buffering** guarantees that every PWM period is either all old or all new, so there are never glitch pulses." },

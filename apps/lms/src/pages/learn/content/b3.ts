@@ -151,6 +151,7 @@ const lessons: ModuleContent = {
       ], caption: "After step 3 the signal starts again from step 1." },
       { t: "formula", text: "time for one cycle = 5 + 5 + 2 = 12 seconds", caption: "The cycle time is the sum of every delay in the sequence. In one minute the signal completes 60 / 12 = 5 full cycles." },
       { t: "p", text: "Each row of the plan becomes three blocks: an **LED** block set to On, a **Sleep** block for the time, and an **LED** block set to Off for the same pin. Switching each light off before the next goes on is what guarantees that only one colour shows at a time." },
+      { t: "widget", id: "traffic-sequence" },
       { t: "deep", title: "How long a real traffic light stays amber", blocks: [
         { t: "p", text: "Real signal timings come from simple physics. The amber phase must give a driver who sees it change enough time to either stop comfortably or clear the junction. Traffic engineers work it out from a reaction time and a comfortable braking rate." },
         { t: "formula", text: String.raw`amber time ≈ reaction time + speed / (2 × braking rate)

@@ -59,6 +59,7 @@ Buck-boost:  on: v_L = Vin           off: v_L = Vout   (Vout negative)
         "**DCM boundary**: I_load < ΔI_L / 2 = 0.29 A. Below about 0.3 A, a diode buck enters DCM.",
       ] },
       { t: "p", text: "Check the inductor value the other way: the off-time is 0.583 × 2 µs = 1.167 µs at v_L = -5 V, so the fall is 5 × 1.167 µs / 10 µH = 0.583 A, the same as the rise. The current balances over a period, as it must." },
+      { t: "widget", id: "buck-converter" },
       { t: "note", kind: "warn", text: "Ceramic capacitors lose capacitance with DC bias. A 22 µF, 10 V, 0805 X5R capacitor may provide well under half its rated value at 5 V. Read the DC-bias curve on the manufacturer's site and size for the effective value." },
 
       { t: "h", text: "Control loop in outline" },

@@ -175,6 +175,7 @@ V ≈ 0.1 × 0.070 / 0.000010 = 700 V` },
 Uno, 1 kΩ:    (5 - 0.7)   / 1000 ≈ 4.3 mA
 ESP32, 1 kΩ:  (3.3 - 0.7) / 1000 ≈ 2.6 mA
 relay coil 71 mA, gain 100  →  needs at least 0.71 mA. Both are well above it.` },
+        { t: "widget", id: "transistor-switch" },
         { t: "p", text: "For heavier loads, such as a pump drawing an ampere or more, designers switch to a **MOSFET**, which is controlled by voltage instead of current. Choose a **logic-level** MOSFET, one whose datasheet shows it fully on at the pin's voltage. Many popular MOSFETs need about 10 V on the gate and only half switch on from a 3.3 V ESP32 pin, getting hot as a result." },
       ] },
 
