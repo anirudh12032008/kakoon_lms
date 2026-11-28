@@ -1,81 +1,123 @@
-import { useState, useMemo, useRef } from "react";
-import { Search, ChevronDown, Check, ArrowLeft, Eye, Play, Upload, X } from "lucide-react";
-import { type Tutorial, builtinTutorials } from "@/features/editor/tutorial/lib/tutorials";
+import { useState, useMemo, useRef, useEffect } from "react";
+import { Search, ChevronDown, Check, ArrowLeft, Upload, X, Footprints, Trophy, Compass, Clock, ListOrdered, RotateCcw } from "lucide-react";
+import { type Tutorial, builtinTutorials, generateStepsFromFlow } from "@/features/editor/tutorial/lib/tutorials";
+import { guideFor, type TutorialMode } from "@/features/editor/tutorial/lib/guide";
+import { estimateMinutes, type TutorialCompletion } from "@/features/editor/tutorial/model/useTutorial";
+import { NODE_CATEGORIES } from "@/entities/node/model";
 import { useBoardStore } from "@/entities/board";
 
 interface TutorialsDashboardProps {
   onBack: () => void;
-  onSelectTutorial: (tutorial: Tutorial, mode: "preview" | "interactive") => void;
-  completedTutorialIds: string[];
+  onSelectTutorial: (tutorial: Tutorial, mode: TutorialMode) => void;
+  completed: TutorialCompletion;
+  /** The tutorial in progress, if any: its card shows Resume. */
+  activeSession?: { tutorialId: string; mode: TutorialMode } | null;
+  /** Close the dashboard and carry on with the tutorial in progress. */
+  onResume?: () => void;
 }
+
+const NODE_DEFS = NODE_CATEGORIES.flatMap((c) => c.nodes);
+const labelOf = (type: string) => NODE_DEFS.find((n) => n.type === type)?.label ?? type.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
+const colorOf = (type?: string) => NODE_DEFS.find((n) => n.type === type)?.color ?? "var(--k-primary)";
+
+const MODES: { mode: TutorialMode; label: string; line: string; Icon: typeof Footprints }[] = [
+  { mode: "guided", label: "Guided", line: "Step by step, with the why behind each block", Icon: Footprints },
+  { mode: "challenge", label: "Challenge", line: "Goal and parts only. Build it yourself; a checklist checks your work", Icon: Trophy },
+  { mode: "explore", label: "Explore", line: "Open the finished project and walk through it block by block", Icon: Compass },
+];
+const MODE_NAME: Record<TutorialMode, string> = { guided: "Guided", challenge: "Challenge", explore: "Explore" };
+
+// Preview block size in flow units: about the size the real blocks draw at.
+const PW = 170, PH = 64;
+
+const DIFFICULTY_CLASS: Record<Tutorial["difficulty"], string> = {
+  Easy: "border-success-tint bg-success-tint text-success-c",
+  Medium: "border-[color-mix(in_srgb,var(--k-warning)_35%,transparent)] bg-warning-tint text-warning-c",
+  Hard: "border-error-tint bg-error-tint text-error-c",
+};
+
+const CUSTOM_KEY = "Kokoon-custom-tutorials";
 
 export function TutorialsDashboard({
   onBack,
   onSelectTutorial,
-  completedTutorialIds,
+  completed,
+  activeSession,
+  onResume,
 }: TutorialsDashboardProps) {
   const [search, setSearch] = useState("");
   const [selectedDifficulty, setSelectedDifficulty] = useState<"All" | "Easy" | "Medium" | "Hard">("All");
   const [selectedComponent, setSelectedComponent] = useState<string>("All");
   const [activeModalTutorial, setActiveModalTutorial] = useState<Tutorial | null>(null);
-
   const [customList, setCustomList] = useState<Tutorial[]>([]);
-
+  const [importMessage, setImportMessage] = useState<{ ok: boolean; text: string } | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  // Escape closes the examples (the start dialog handles its own Escape first).
+  const rootRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (activeModalTutorial) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") onBack(); };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [activeModalTutorial, onBack]);
+  useEffect(() => { rootRef.current?.focus(); }, []);
 
   const boardId = useBoardStore((s) => s.boardId);
   const tutorials = useMemo(() => {
     let custom: Tutorial[] = [];
     try {
-      const stored = localStorage.getItem("Kokoon-custom-tutorials");
+      const stored = localStorage.getItem(CUSTOM_KEY);
       if (stored) custom = JSON.parse(stored) as Tutorial[];
     } catch { /* corrupted saved examples: show the built-in ones */ }
-    return [...builtinTutorials(boardId), ...custom, ...customList];
+    const seen = new Set<string>();
+    return [...builtinTutorials(boardId), ...custom, ...customList].filter((t) => {
+      if (!t || seen.has(t.id)) return false;
+      seen.add(t.id);
+      return true;
+    });
   }, [customList, boardId]);
 
   const handleImportTutorial = (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
+    event.target.value = ""; // the same file can be picked again
     if (!file) return;
-
     const reader = new FileReader();
     reader.onload = (e) => {
       try {
         const json = JSON.parse(e.target?.result as string);
-        if (!json.title || !json.nodes || !json.edges) {
-          alert("Invalid tutorial file format. Missing title, nodes, or edges.");
+        if (!json.title || !Array.isArray(json.nodes) || !Array.isArray(json.edges)) {
+          setImportMessage({ ok: false, text: "That file is not an example export: it needs a title, nodes and edges." });
           return;
         }
-
         const newTutorial: Tutorial = {
           id: json.id || `custom_${Date.now()}`,
           title: json.title,
-          description: json.description || "Custom imported robotics tutorial.",
-          difficulty: json.difficulty || "Easy",
+          description: json.description || "Imported example project.",
+          difficulty: ["Easy", "Medium", "Hard"].includes(json.difficulty) ? json.difficulty : "Easy",
           board: json.board || "Custom",
-          components: json.components || ["Custom"],
+          components: Array.isArray(json.components) ? json.components : [],
           nodes: json.nodes,
           edges: json.edges,
-          steps: json.steps || [],
+          steps: Array.isArray(json.steps) && json.steps.length ? json.steps : generateStepsFromFlow(json.nodes, json.edges),
         };
-
-        const stored = localStorage.getItem("Kokoon-custom-tutorials");
+        const stored = localStorage.getItem(CUSTOM_KEY);
         const existing: Tutorial[] = stored ? JSON.parse(stored) : [];
         const updated = [...existing.filter((t) => t.id !== newTutorial.id), newTutorial];
-        localStorage.setItem("Kokoon-custom-tutorials", JSON.stringify(updated));
+        localStorage.setItem(CUSTOM_KEY, JSON.stringify(updated));
         setCustomList(updated);
-        alert(`Successfully imported: "${newTutorial.title}"!`);
+        setImportMessage({ ok: true, text: `Imported "${newTutorial.title}".` });
       } catch {
-        alert("Failed to parse JSON file. Ensure it is a valid tutorial export.");
+        setImportMessage({ ok: false, text: "Could not read that file. Pick a .json example export." });
       }
     };
     reader.readAsText(file);
   };
 
   const filteredTutorials = useMemo(() => {
+    const q = search.toLowerCase();
     return tutorials.filter((t) => {
-      const matchSearch =
-        t.title.toLowerCase().includes(search.toLowerCase()) ||
-        t.description.toLowerCase().includes(search.toLowerCase());
+      const matchSearch = t.title.toLowerCase().includes(q) || t.description.toLowerCase().includes(q);
       const matchDifficulty = selectedDifficulty === "All" || t.difficulty === selectedDifficulty;
       const matchComponent = selectedComponent === "All" || t.components.includes(selectedComponent);
       return matchSearch && matchDifficulty && matchComponent;
@@ -85,217 +127,237 @@ export function TutorialsDashboard({
   const allComponents = useMemo(() => {
     const set = new Set<string>();
     tutorials.forEach((t) => t.components?.forEach((c) => set.add(c)));
-    return ["All", ...Array.from(set)];
+    return Array.from(set).sort((a, b) => labelOf(a).localeCompare(labelOf(b)));
   }, [tutorials]);
 
   return (
-    <div className="w-full h-full bg-[var(--k-base-100)] text-[var(--k-text)] p-6 md:p-8 font-sans overflow-y-auto select-none">
-      <input
-        type="file"
-        ref={fileInputRef}
-        onChange={handleImportTutorial}
-        accept=".json"
-        className="hidden"
-      />
+    <div ref={rootRef} tabIndex={-1} className="h-full w-full overflow-y-auto bg-page p-6 font-sans text-body outline-none md:p-8">
+      <input type="file" ref={fileInputRef} onChange={handleImportTutorial} accept=".json" className="hidden" aria-hidden="true" tabIndex={-1} />
 
       {/* Header */}
-      <div className="flex items-center justify-between gap-4 mb-6">
-        <button
-          onClick={onBack}
-          className="flex items-center gap-2 px-4 py-2 rounded-lg border border-[var(--k-border)] bg-[var(--k-base-100)] text-[var(--k-muted)] hover:text-[var(--k-text)] hover:border-[var(--k-border)] transition-all text-xs font-semibold"
-        >
-          <ArrowLeft className="w-3.5 h-3.5" />
-          Close Examples
+      <div className="mb-6 flex items-center justify-between gap-4">
+        <button type="button" onClick={onBack}
+          className="flex min-h-[44px] items-center gap-2 rounded-md border border-subtle bg-panel px-4 text-[13px] font-semibold text-sub transition-colors hover:bg-hover hover:text-body">
+          <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+          Close examples
         </button>
-
         <div className="flex items-center gap-2">
-          <button
-            onClick={() => fileInputRef.current?.click()}
-            className="flex items-center gap-2 px-4 py-2 rounded-lg border border-dashed border-[var(--k-border)] bg-[var(--k-base-100)] text-[var(--k-muted)] hover:text-[var(--k-text)] hover:border-[var(--k-border)] transition-all text-xs font-semibold"
-          >
-            <Upload className="w-3.5 h-3.5 text-cyan-400" />
-            Import Example
+          <button type="button" onClick={() => fileInputRef.current?.click()}
+            className="flex min-h-[44px] items-center gap-2 rounded-md border border-dashed border-strong bg-panel px-4 text-[13px] font-semibold text-sub transition-colors hover:bg-hover hover:text-body">
+            <Upload className="h-4 w-4 text-primary-c" aria-hidden="true" />
+            Import example
           </button>
-          <button
-            onClick={onBack}
-            className="rounded-lg p-2 text-[var(--k-muted)] hover:bg-[var(--k-base-300)] hover:text-[var(--k-text)] transition-all border border-[var(--k-border)] bg-[var(--k-base-100)]"
-          >
-            <X className="w-3.5 h-3.5" />
+          <button type="button" onClick={onBack} aria-label="Close examples"
+            className="flex h-11 w-11 items-center justify-center rounded-md border border-subtle bg-panel text-sub transition-colors hover:bg-hover hover:text-body">
+            <X className="h-4 w-4" aria-hidden="true" />
           </button>
         </div>
       </div>
 
-      {/* Hero */}
-      <div className="flex items-center gap-4 mb-8">
-        <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-violet-600/30 to-cyan-500/30 border border-violet-500/20 shadow-lg shadow-violet-500/5">
-          <svg className="w-6 h-6 text-cyan-400 fill-cyan-400" viewBox="0 0 24 24">
-            <path d="M13 10V3L4 14h7v7l9-11h-7z" />
-          </svg>
-        </div>
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight text-white">Project Examples</h1>
-          <p className="text-[var(--k-muted)] text-xs mt-1">
-            Browse and load ready-made example projects, or import your own.
-          </p>
-        </div>
+      {importMessage && (
+        <p role="status" className={`mb-6 flex items-center justify-between gap-3 rounded-md border px-4 py-2 text-[13px] ${importMessage.ok ? "border-success-tint bg-success-tint text-success-c" : "border-error-tint bg-error-tint text-error-c"}`}>
+          {importMessage.text}
+          <button type="button" onClick={() => setImportMessage(null)} aria-label="Dismiss" className="flex h-11 w-11 items-center justify-center rounded-md hover:bg-hover">
+            <X className="h-3.5 w-3.5" aria-hidden="true" />
+          </button>
+        </p>
+      )}
+
+      {/* Title */}
+      <div className="mb-8">
+        <h1 className="text-2xl font-bold tracking-tight text-body">Project Examples</h1>
+        <p className="mt-1 text-[13px] text-sub">
+          Build one step by step, take it on as a challenge, or explore the finished project.
+        </p>
       </div>
 
       {/* Filters */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-[var(--k-border)] pb-6 mb-8">
+      <div className="mb-6 flex flex-col justify-between gap-4 border-b border-subtle pb-6 md:flex-row md:items-center">
         <div className="flex flex-wrap items-center gap-3">
           <div className="relative">
-            <select
-              value={selectedComponent}
-              onChange={(e) => setSelectedComponent(e.target.value)}
-              className="appearance-none bg-[var(--k-base-200)] border border-[var(--k-border)] rounded-lg px-4 py-2 pr-10 text-xs font-medium text-[var(--k-muted)] focus:outline-none focus:border-[var(--k-border)] cursor-pointer"
-            >
-              <option value="All">Sort by components</option>
-              {allComponents.filter((c) => c !== "All").map((c) => (
-                <option key={c} value={c}>{c}</option>
-              ))}
+            <label htmlFor="tut-component" className="sr-only">Filter by part</label>
+            <select id="tut-component" value={selectedComponent} onChange={(e) => setSelectedComponent(e.target.value)}
+              className="min-h-[44px] cursor-pointer appearance-none rounded-md border border-strong bg-panel py-2 pl-4 pr-10 text-[13px] font-medium text-body focus:outline-2 focus:outline-[var(--k-focus)]">
+              <option value="All">All parts</option>
+              {allComponents.map((c) => <option key={c} value={c}>{labelOf(c)}</option>)}
             </select>
-            <ChevronDown className="w-3.5 h-3.5 absolute right-3 top-3 text-[var(--k-muted)] pointer-events-none" />
+            <ChevronDown className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-sub" aria-hidden="true" />
           </div>
-
           <div className="relative min-w-[200px] md:min-w-[260px]">
-            <Search className="w-3.5 h-3.5 absolute left-3 top-3 text-[var(--k-muted)]" />
-            <input
-              type="text"
-              placeholder="Search..."
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              className="bg-[var(--k-base-200)] border border-[var(--k-border)] rounded-lg pl-9 pr-4 py-2 text-xs font-medium text-[var(--k-text)] placeholder:text-[var(--k-muted)] focus:outline-none focus:border-[var(--k-border)] w-full"
-            />
+            <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-sub" aria-hidden="true" />
+            <input type="search" placeholder="Search examples" aria-label="Search examples" value={search} onChange={(e) => setSearch(e.target.value)}
+              className="min-h-[44px] w-full rounded-md border border-strong bg-panel py-2 pl-9 pr-4 text-[13px] font-medium text-body placeholder:text-hint focus:outline-2 focus:outline-[var(--k-focus)]" />
           </div>
         </div>
-
-        <div className="flex items-center gap-1.5 bg-[var(--k-base-200)] p-1 border border-[var(--k-border)] rounded-lg self-start md:self-auto">
+        <div role="group" aria-label="Difficulty" className="flex items-center gap-1 self-start rounded-md border border-subtle bg-panel p-1 md:self-auto">
           {(["All", "Easy", "Medium", "Hard"] as const).map((diff) => (
-            <button
-              key={diff}
-              onClick={() => setSelectedDifficulty(diff)}
-              className={`px-3 py-1.5 rounded-md text-xs font-medium transition-all ${
-                selectedDifficulty === diff ? "bg-[var(--k-base-300)] text-white" : "text-[var(--k-muted)] hover:text-[var(--k-text)]"
-              }`}
-            >
+            <button key={diff} type="button" onClick={() => setSelectedDifficulty(diff)} aria-pressed={selectedDifficulty === diff}
+              className={`min-h-[44px] rounded px-3 text-[13px] font-medium transition-colors ${
+                selectedDifficulty === diff ? "bg-raised text-body shadow-sm ring-1 ring-[var(--k-border)]" : "text-sub hover:text-body"
+              }`}>
               {diff}
             </button>
           ))}
         </div>
       </div>
 
-      {/* Count header */}
-      <div className="mb-6">
-        <div className="flex items-center justify-between border border-[var(--k-border)]/80 bg-[var(--k-base-200)]/60 rounded-xl px-4 py-3">
-          <div className="flex items-center gap-2.5">
-            <span className="text-sm font-semibold text-white">
-              {selectedDifficulty === "All" ? "All Examples" : `${selectedDifficulty} Examples`}
-            </span>
-            <span className="text-xs text-[var(--k-muted)] bg-[var(--k-base-300)] px-2 py-0.5 rounded-full font-medium">
-              {filteredTutorials.length}
-            </span>
-          </div>
-        </div>
+      {/* Count */}
+      <div className="mb-4 flex items-center gap-2.5">
+        <h2 className="text-sm font-semibold text-body">
+          {selectedDifficulty === "All" ? "All examples" : `${selectedDifficulty} examples`}
+        </h2>
+        <span className="rounded-full bg-raised px-2 py-0.5 text-xs font-medium text-sub">{filteredTutorials.length}</span>
       </div>
 
       {/* Grid */}
       {filteredTutorials.length === 0 ? (
-        <div className="text-center py-20 border border-dashed border-[var(--k-border)] rounded-2xl">
-          <p className="text-[var(--k-muted)] text-sm">No examples matching your filters.</p>
+        <div className="rounded-lg border border-dashed border-subtle py-20 text-center">
+          <p className="text-sm text-sub">No examples match your filters.</p>
         </div>
       ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+        <ul className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
           {filteredTutorials.map((tutorial) => {
-            const isCompleted = completedTutorialIds.includes(tutorial.id);
+            const guide = guideFor(tutorial.id);
+            const stepCount = tutorial.steps?.length || generateStepsFromFlow(tutorial.nodes, tutorial.edges).length;
+            const minutes = estimateMinutes(tutorial, guide?.minutes);
+            const concepts = (guide?.concepts?.length ? guide.concepts : tutorial.components.map(labelOf)).slice(0, 3);
+            const doneGuided = completed.guided.includes(tutorial.id);
+            const doneChallenge = completed.challenge.includes(tutorial.id);
+            const resuming = activeSession?.tutorialId === tutorial.id;
             return (
-              <div
-                key={tutorial.id}
-                onClick={() => setActiveModalTutorial(tutorial)}
-                className="group relative flex flex-col justify-between overflow-hidden rounded-2xl border border-[var(--k-border)] bg-[var(--k-base-200)]/60 hover:bg-[var(--k-base-200)] transition-all duration-300 hover:border-[var(--k-border)] cursor-pointer shadow-xl"
-              >
-                <div className="h-44 w-full bg-[var(--k-base-100)] border-b border-[var(--k-border)] p-4 flex items-center justify-center relative overflow-hidden group-hover:bg-[var(--k-base-100)] transition-all">
-                  <div className="absolute inset-0 bg-[radial-gradient(#141416_1px,transparent_1px)] [background-size:12px_12px] opacity-60" />
-                  <MiniFlowPreview tutorial={tutorial} />
-                </div>
-
-                <div className="p-5 flex-1 flex flex-col justify-between gap-4">
-                  <div className="space-y-2">
-                    <div className="flex items-center justify-between">
-                      <span
-                        className={`text-[9px] font-bold tracking-wider px-2 py-0.5 rounded uppercase ${
-                          tutorial.difficulty === "Easy"
-                            ? "bg-emerald-500/10 text-emerald-400 border border-emerald-500/10"
-                            : tutorial.difficulty === "Medium"
-                            ? "bg-amber-500/10 text-amber-400 border border-amber-500/10"
-                            : "bg-rose-500/10 text-rose-400 border border-rose-500/10"
-                        }`}
-                      >
+              <li key={tutorial.id}>
+                <button type="button" onClick={() => setActiveModalTutorial(tutorial)}
+                  className="group flex h-full w-full flex-col overflow-hidden rounded-lg border border-subtle bg-panel text-left shadow-sm transition-colors hover:border-strong focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--k-focus)]">
+                  <div className="relative flex h-36 w-full items-center justify-center overflow-hidden border-b border-subtle bg-page p-3">
+                    <div className="absolute inset-0 opacity-60 [background-image:radial-gradient(var(--k-border)_1px,transparent_1px)] [background-size:12px_12px]" aria-hidden="true" />
+                    <MiniFlowPreview tutorial={tutorial} />
+                    {resuming && (
+                      <span className="absolute left-2 top-2 inline-flex items-center gap-1 rounded-full bg-brand-gradient px-2 py-0.5 text-[11px] font-semibold text-on-primary">
+                        <RotateCcw className="h-3 w-3" aria-hidden="true" />Resume {MODE_NAME[activeSession!.mode].toLowerCase()}
+                      </span>
+                    )}
+                  </div>
+                  <div className="flex flex-1 flex-col gap-2 p-4">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className={`rounded border px-1.5 py-0.5 text-[11px] font-semibold ${DIFFICULTY_CLASS[tutorial.difficulty] ?? DIFFICULTY_CLASS.Easy}`}>
                         {tutorial.difficulty}
                       </span>
-                      <span className="text-[9px] font-bold text-[var(--k-muted)] uppercase px-1.5 py-0.5 bg-[var(--k-base-300)] rounded">
-                        {tutorial.board}
-                      </span>
-                      {isCompleted && (
-                        <span className="flex items-center gap-1 text-[10px] font-medium text-emerald-400">
-                          <Check className="w-3.5 h-3.5" />
-                          Completed
-                        </span>
-                      )}
+                      <span className="inline-flex items-center gap-1 text-[12px] text-sub"><Clock className="h-3 w-3" aria-hidden="true" />{minutes} min</span>
+                      <span className="inline-flex items-center gap-1 text-[12px] text-sub"><ListOrdered className="h-3 w-3" aria-hidden="true" />{stepCount} steps</span>
                     </div>
-                    <h3 className="text-sm font-bold text-[var(--k-text)] group-hover:text-[var(--k-text)] line-clamp-2 leading-snug">
-                      {tutorial.title}
-                    </h3>
-                    <p className="text-[var(--k-muted)] text-[11px] line-clamp-3 leading-relaxed">
-                      {tutorial.description}
-                    </p>
+                    <h3 className="line-clamp-2 text-sm font-bold leading-snug text-body">{tutorial.title}</h3>
+                    <p className="line-clamp-3 text-[12px] leading-relaxed text-sub">{tutorial.description}</p>
+                    {concepts.length > 0 && (
+                      <ul className="mt-auto flex flex-wrap gap-1 pt-1" aria-label="Concepts">
+                        {concepts.map((c) => (
+                          <li key={c} className="rounded-full border border-subtle bg-raised px-2 py-0.5 text-[11px] text-sub">{c}</li>
+                        ))}
+                      </ul>
+                    )}
+                    {(doneGuided || doneChallenge) && (
+                      <div className="flex flex-wrap gap-1.5 pt-1">
+                        {doneGuided && <Badge icon={<Footprints className="h-3 w-3" aria-hidden="true" />} label="Guided done" />}
+                        {doneChallenge && <Badge icon={<Trophy className="h-3 w-3" aria-hidden="true" />} label="Challenge done" />}
+                      </div>
+                    )}
                   </div>
-                </div>
-              </div>
+                </button>
+              </li>
             );
           })}
-        </div>
+        </ul>
       )}
 
-      {/* Start / Preview Modal */}
       {activeModalTutorial && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/85 backdrop-blur-md p-4">
-          <div className="relative w-full max-w-md overflow-hidden rounded-2xl border border-[var(--k-border)] bg-[var(--k-base-200)] p-6 shadow-2xl">
-            <button
-              onClick={() => setActiveModalTutorial(null)}
-              className="absolute right-4 top-4 rounded-lg p-1 text-[var(--k-muted)] hover:bg-[var(--k-base-300)] hover:text-[var(--k-text)]"
-            >
-              <X className="w-4 h-4" />
-            </button>
-
-            <div className="text-center mt-3">
-              <h2 className="text-lg font-bold text-white px-2">{activeModalTutorial.title}</h2>
-              <p className="text-[var(--k-muted)] text-xs mt-2">How would you like to load this example?</p>
-            </div>
-
-            <div className="grid grid-cols-2 gap-4 mt-8">
-              <button
-                onClick={() => { onSelectTutorial(activeModalTutorial, "preview"); setActiveModalTutorial(null); }}
-                className="flex flex-col items-center justify-center gap-2 p-5 rounded-xl border border-[var(--k-border)] bg-[var(--k-base-300)]/80 hover:bg-[var(--k-base-400)] text-[var(--k-text)] hover:text-[var(--k-text)] hover:border-[var(--k-border)] transition-all font-semibold"
-              >
-                <div className="flex h-10 w-10 items-center justify-center rounded-full bg-[var(--k-base-300)]/40 text-[var(--k-muted)]">
-                  <Eye className="w-5 h-5" />
-                </div>
-                <span className="text-xs">Show Preview</span>
-              </button>
-
-              <button
-                onClick={() => { onSelectTutorial(activeModalTutorial, "interactive"); setActiveModalTutorial(null); }}
-                className="flex flex-col items-center justify-center gap-2 p-5 rounded-xl border border-cyan-500/20 bg-accent/10 hover:bg-accent/20 text-cyan-400 hover:text-cyan-300 hover:border-cyan-500/40 transition-all font-semibold"
-              >
-                <div className="flex h-10 w-10 items-center justify-center rounded-full bg-cyan-950/40 text-cyan-400">
-                  <Play className="w-5 h-5 fill-cyan-400/20" />
-                </div>
-                <span className="text-xs">Start Tutorial</span>
-              </button>
-            </div>
-          </div>
-        </div>
+        <StartModal
+          tutorial={activeModalTutorial}
+          completed={completed}
+          resumeMode={activeSession?.tutorialId === activeModalTutorial.id ? activeSession.mode : undefined}
+          onResume={onResume}
+          onClose={() => setActiveModalTutorial(null)}
+          onPick={(mode) => { onSelectTutorial(activeModalTutorial, mode); setActiveModalTutorial(null); }}
+        />
       )}
+    </div>
+  );
+}
+
+function Badge({ icon, label }: { icon: React.ReactNode; label: string }) {
+  return (
+    <span className="inline-flex items-center gap-1 rounded-full border border-success-tint bg-success-tint px-2 py-0.5 text-[11px] font-semibold text-success-c">
+      {icon}{label}
+    </span>
+  );
+}
+
+function StartModal({ tutorial, completed, resumeMode, onResume, onClose, onPick }: {
+  tutorial: Tutorial;
+  completed: TutorialCompletion;
+  resumeMode?: TutorialMode;
+  onResume?: () => void;
+  onClose: () => void;
+  onPick: (mode: TutorialMode) => void;
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const before = document.activeElement as HTMLElement | null;
+    ref.current?.querySelector<HTMLElement>("[data-autofocus]")?.focus();
+    return () => { if (before && document.contains(before)) before.focus(); };
+  }, []);
+  const guide = guideFor(tutorial.id);
+  return (
+    <div className="fixed inset-0 z-[100] flex items-center justify-center p-4" style={{ background: "color-mix(in srgb, var(--k-base-100) 70%, transparent)" }}
+      onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+      <div ref={ref} role="dialog" aria-modal="true" aria-labelledby="tut-start-title" aria-describedby="tut-start-desc"
+        onKeyDown={(e) => {
+          if (e.key === "Escape") { e.stopPropagation(); onClose(); }
+          if (e.key === "Tab" && ref.current) {
+            const f = Array.from(ref.current.querySelectorAll<HTMLElement>("button:not([disabled])"));
+            const first = f[0], last = f[f.length - 1];
+            if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+            else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+          }
+        }}
+        className="relative w-full max-w-md overflow-hidden rounded-lg border border-subtle bg-panel p-6 text-body shadow-2xl">
+        <button type="button" onClick={onClose} aria-label="Close"
+          className="absolute right-3 top-3 flex h-11 w-11 items-center justify-center rounded-md text-sub hover:bg-hover hover:text-body">
+          <X className="h-4 w-4" aria-hidden="true" />
+        </button>
+        <h2 id="tut-start-title" className="pr-10 text-lg font-bold leading-snug text-body">{tutorial.title}</h2>
+        <p id="tut-start-desc" className="mt-1.5 text-[13px] leading-relaxed text-sub">{guide?.goal ?? tutorial.description}</p>
+
+        {resumeMode && onResume && (
+          <button type="button" data-autofocus onClick={onResume}
+            className="mt-5 flex min-h-[44px] w-full items-center justify-center gap-2 rounded-md bg-brand-gradient px-4 text-[13px] font-semibold text-on-primary hover:opacity-90">
+            <RotateCcw className="h-4 w-4" aria-hidden="true" />
+            Resume {MODE_NAME[resumeMode].toLowerCase()}
+          </button>
+        )}
+
+        <p className="mt-5 text-[12px] font-semibold uppercase tracking-wide text-sub">{resumeMode ? "Or start over" : "How do you want to learn it?"}</p>
+        <ul className="mt-2 space-y-2">
+          {MODES.map(({ mode, label, line, Icon }, i) => {
+            const done = mode !== "explore" && completed[mode].includes(tutorial.id);
+            return (
+              <li key={mode}>
+                <button type="button" onClick={() => onPick(mode)} {...(!resumeMode && i === 0 ? { "data-autofocus": true } : {})}
+                  className="flex min-h-[56px] w-full items-center gap-3 rounded-md border border-subtle bg-raised px-3 py-2.5 text-left transition-colors hover:border-[var(--k-primary)] hover:bg-primary-tint focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--k-focus)]">
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-primary-tint text-primary-c">
+                    <Icon className="h-4 w-4" aria-hidden="true" />
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="flex items-center gap-2 text-[14px] font-semibold text-body">
+                      {label}
+                      {done && <span className="inline-flex items-center gap-0.5 text-[11px] font-semibold text-success-c"><Check className="h-3 w-3" aria-hidden="true" />Done</span>}
+                    </span>
+                    <span className="block text-[12px] leading-snug text-sub">{line}</span>
+                  </span>
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      </div>
     </div>
   );
 }
@@ -303,65 +365,40 @@ export function TutorialsDashboard({
 function MiniFlowPreview({ tutorial }: { tutorial: Tutorial }) {
   const { nodes, edges } = tutorial;
   if (!nodes || nodes.length === 0) return null;
-
   const xs = nodes.map((n) => n.position.x);
   const ys = nodes.map((n) => n.position.y);
-  const minX = Math.min(...xs) - 40;
-  const maxX = Math.max(...xs) + 120;
+  const minX = Math.min(...xs) - 30;
+  const maxX = Math.max(...xs) + PW + 30;
   const minY = Math.min(...ys) - 30;
-  const maxY = Math.max(...ys) + 70;
-
-  const width = maxX - minX;
-  const height = maxY - minY;
-
-  const getNodeColor = (type?: string) => {
-    switch (type) {
-      case "forever_loop": case "for_loop": case "while_loop": case "repeat": return "#10b981";
-      case "if_else": return "#f59e0b";
-      case "print": case "sleep": case "variable": return "#6366f1";
-      case "adc": case "push_button": case "touch_sensor": case "soil_moisture": return "#ec4899";
-      case "servo_motor": case "servo_motor_advance": return "#f97316";
-      case "oled_display": case "seven_seg": return "#8b5cf6";
-      default: return "#3b82f6";
-    }
-  };
+  const maxY = Math.max(...ys) + PH + 30;
 
   return (
-    <svg viewBox={`${minX} ${minY} ${width} ${height}`} className="w-full h-full p-2 select-none pointer-events-none">
+    <svg viewBox={`${minX} ${minY} ${maxX - minX} ${maxY - minY}`} preserveAspectRatio="xMidYMid meet"
+      className="relative h-full w-full select-none pointer-events-none" aria-hidden="true">
       {edges?.map((edge) => {
         const src = nodes.find((n) => n.id === edge.source);
         const tgt = nodes.find((n) => n.id === edge.target);
         if (!src || !tgt) return null;
-        let x1 = src.position.x + 40, y1 = src.position.y + 40;
-        let x2 = tgt.position.x + 40, y2 = tgt.position.y;
-        if (edge.sourceHandle === "body" || edge.sourceHandle === "true" || edge.sourceHandle === "false") {
-          x1 = src.position.x + 80; y1 = src.position.y + 20;
-          x2 = tgt.position.x; y2 = tgt.position.y + 20;
-        }
-        const dx = Math.abs(x2 - x1) * 0.5;
+        const side = edge.sourceHandle === "body" || edge.sourceHandle === "true" || edge.sourceHandle === "false";
+        const x1 = side ? (edge.sourceHandle === "false" ? src.position.x : src.position.x + PW) : src.position.x + PW / 2;
+        const y1 = side ? src.position.y + PH / 2 : src.position.y + PH;
+        const x2 = tgt.position.x + PW / 2, y2 = tgt.position.y;
+        const dy = Math.max(30, Math.abs(y2 - y1) * 0.5);
         return (
-          <path key={edge.id} d={`M ${x1} ${y1} C ${x1 + dx} ${y1}, ${x2 - dx} ${y2}, ${x2} ${y2}`}
-            fill="none" stroke="#2d2d34" strokeWidth="2.5" strokeDasharray="4 3" />
+          <path key={edge.id} d={`M ${x1} ${y1} C ${x1} ${y1 + dy}, ${x2} ${y2 - dy}, ${x2} ${y2}`}
+            fill="none" style={{ stroke: "var(--k-border-strong)" }} strokeWidth="5" />
         );
       })}
-      {nodes.map((node) => {
-        const readableType = String(node.type || "").split("_")[0].toUpperCase();
-        return (
-          <g key={node.id}>
-            <rect x={node.position.x} y={node.position.y} width="80" height="40" rx="6"
-              fill="#0d0d11" stroke={getNodeColor(node.type)} strokeWidth="2.5" className="opacity-90" />
-            <circle cx={node.position.x + 40} cy={node.position.y} r="2.5" fill="#52525b" />
-            <circle cx={node.position.x + 40} cy={node.position.y + 40} r="2.5" fill="#52525b" />
-            {(node.type === "forever_loop" || node.type === "if_else") && (
-              <circle cx={node.position.x + 80} cy={node.position.y + 20} r="2.5" fill="#52525b" />
-            )}
-            <text x={node.position.x + 40} y={node.position.y + 24} textAnchor="middle"
-              fill="#94a3b8" fontSize="8" fontWeight="bold" fontFamily="sans-serif">
-              {readableType}
-            </text>
-          </g>
-        );
-      })}
+      {nodes.map((node) => (
+        <g key={node.id}>
+          <rect x={node.position.x} y={node.position.y} width={PW} height={PH} rx="12"
+            style={{ fill: "var(--k-base-200)", stroke: colorOf(node.type) }} strokeWidth="6" />
+          <text x={node.position.x + PW / 2} y={node.position.y + PH / 2 + 9} textAnchor="middle"
+            style={{ fill: "var(--k-text)" }} fontSize="26" fontWeight="600" fontFamily="system-ui, sans-serif">
+            {(() => { const l = labelOf(String(node.type || "")); return l.length > 11 ? `${l.slice(0, 10)}.` : l; })()}
+          </text>
+        </g>
+      ))}
     </svg>
   );
 }

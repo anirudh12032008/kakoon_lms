@@ -7,6 +7,8 @@ import { NodeCanvas, type NodeCanvasRef } from "@/widgets/node-canvas/ui/NodeCan
 import { useSerialConnection } from "@/features/editor/serial-connect/model/useSerial";
 import { TutorialsDashboard } from "@/features/editor/tutorial/ui/TutorialsDashboard";
 import { TutorialHelper } from "@/features/editor/tutorial/ui/TutorialHelper";
+import { ChallengePanel } from "@/features/editor/tutorial/ui/ChallengePanel";
+import { ExplorePanel } from "@/features/editor/tutorial/ui/ExplorePanel";
 import { SaveAsTutorialModal } from "@/features/editor/tutorial/ui/SaveAsTutorialModal";
 import { LibraryManager } from "@/features/editor/install-library/ui/LibraryManager";
 import { DesignerHub } from "@/features/editor/designer-hub/ui/DesignerHub";
@@ -169,6 +171,7 @@ export default function EditorPage({
 
   // ── Tutorials ───────────────────────────────────────────────────────────────
   const tutorial = useTutorial({ canvasRef, addLog, isLoadingDraft });
+  const focusCanvasNode = useCallback((id: string) => canvasRef.current?.focusNode(id), []);
 
   // ── Blocks ↔ Hardware bidirectional sync ─────────────────────────────────────
   const handleFlowChange = useCallback((nds: Node[], eds: Edge[]) => {
@@ -634,32 +637,67 @@ export default function EditorPage({
         onOpenFileManager={() => setShowESP32Files(true)}
       />
 
-      {/* Tutorials */}
-      {tutorial.activeTutorial && (
+      {/* Tutorials: guided steps, challenge checklist, or explore walkthrough */}
+      {tutorial.session && !tutorial.showTutorialsCatalog && tutorial.session.mode === "guided" && (
         <TutorialHelper
-          tutorial={tutorial.activeTutorial}
+          key={`${tutorial.session.tutorial.id}-${tutorial.session.run ?? 0}`}
+          tutorial={tutorial.session.tutorial}
+          guide={tutorial.guide}
           nodes={tutorial.activeFlowNodes}
           edges={tutorial.activeFlowEdges}
-          currentStepIndex={tutorial.currentStepIndex}
-          onStepComplete={tutorial.handleStepComplete}
-          onQuit={() => tutorial.setActiveTutorial(null)}
-          onCompleteTutorial={tutorial.handleCompleteTutorial}
+          phase={tutorial.session.phase}
+          stepIndex={tutorial.session.step}
+          onStart={tutorial.beginSteps}
+          onNext={tutorial.nextStep}
+          onBack={tutorial.prevStep}
+          onQuit={tutorial.endTutorial}
+          onRunIt={tutorial.endTutorial}
+          onSwitchMode={tutorial.switchMode}
+          onBackToExamples={tutorial.backToExamples}
         />
+      )}
+      {/* Challenge and explore stay mounted behind the catalog so Resume keeps their place. */}
+      {tutorial.session && tutorial.session.mode === "challenge" && (
+        <div hidden={tutorial.showTutorialsCatalog}>
+        <ChallengePanel
+          key={`${tutorial.session.tutorial.id}-${tutorial.session.run ?? 0}`}
+          tutorial={tutorial.session.tutorial}
+          guide={tutorial.guide}
+          nodes={tutorial.activeFlowNodes}
+          edges={tutorial.activeFlowEdges}
+          onQuit={tutorial.endTutorial}
+          onComplete={tutorial.completeChallenge}
+          onSwitchMode={tutorial.switchMode}
+        />
+        </div>
+      )}
+      {tutorial.session && tutorial.session.mode === "explore" && (
+        <div hidden={tutorial.showTutorialsCatalog}>
+        <ExplorePanel
+          key={`${tutorial.session.tutorial.id}-${tutorial.session.run ?? 0}`}
+          tutorial={tutorial.session.tutorial}
+          guide={tutorial.guide}
+          nodes={tutorial.activeFlowNodes}
+          edges={tutorial.activeFlowEdges}
+          onQuit={tutorial.endTutorial}
+          onSwitchMode={tutorial.switchMode}
+          focusNode={focusCanvasNode}
+        />
+        </div>
       )}
 
       {tutorial.showTutorialsCatalog && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 md:p-8 backdrop-blur-md"
-          style={{ background: "rgba(0,0,0,0.85)" }}>
-          <div className="relative w-full h-[90vh] max-w-6xl overflow-hidden rounded-2xl shadow-2xl flex flex-col bg-page border border-subtle">
+          style={{ background: "color-mix(in srgb, var(--k-base-100) 80%, transparent)" }}>
+          <div role="dialog" aria-modal="true" aria-label="Project examples"
+            className="relative w-full h-[90vh] max-w-6xl overflow-hidden rounded-2xl shadow-2xl flex flex-col bg-page border border-subtle">
             <div className="flex-1 overflow-hidden">
               <TutorialsDashboard
                 onBack={() => tutorial.setShowTutorialsCatalog(false)}
-                onSelectTutorial={async (t, mode) => {
-                  // Both modes replace the canvas (and undo history); ask before discarding work.
-                  if (canvasRef.current?.getWorkspace().nodes.length && !(await confirm("This replaces the blocks on your canvas. Continue?"))) return;
-                  tutorial.handleSelectTutorial(t, mode);
-                }}
-                completedTutorialIds={tutorial.completedTutorialIds}
+                onSelectTutorial={(t, mode) => { void tutorial.startTutorial(t, mode); }}
+                completed={tutorial.completed}
+                activeSession={tutorial.session ? { tutorialId: tutorial.session.tutorial.id, mode: tutorial.session.mode } : null}
+                onResume={() => tutorial.setShowTutorialsCatalog(false)}
               />
             </div>
           </div>

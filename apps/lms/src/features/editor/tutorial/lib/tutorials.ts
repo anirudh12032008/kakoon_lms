@@ -155,7 +155,7 @@ export function makeTutorial(
 // ─── RC Car ───────────────────────────────────────────────────────────────────
 const rcCarNodes: Node[] = [
   { id: "car_n1", type: "forever_loop", position: { x: 100, y: 100 }, data: {} },
-  { id: "car_n2", type: "push_button",  position: { x: 360, y: 80  }, data: { port: "1", pin: 1, varName: "fwd_btn" } },
+  { id: "car_n2", type: "push_button",  position: { x: 360, y: 150  }, data: { port: "1", pin: 1, varName: "fwd_btn" } },
   { id: "car_n3", type: "push_button",  position: { x: 360, y: 230 }, data: { port: "1", pin: 2, varName: "bwd_btn" } },
   { id: "car_n4", type: "dc_motor_single", position: { x: 360, y: 380 }, data: { in1: 13, in2: 14, enPin: 12, speed: 80, direction: "Forward", driver: "L298N" } },
   { id: "car_n5", type: "dc_motor_single", position: { x: 360, y: 540 }, data: { in1: 15, in2: 16, enPin: 17, speed: 80, direction: "Forward", driver: "L298N" } },
@@ -173,7 +173,7 @@ const rcCarEdges: Edge[] = [
 // ─── Tank ─────────────────────────────────────────────────────────────────────
 const tankNodes: Node[] = [
   { id: "tank_n1", type: "forever_loop", position: { x: 100, y: 100 }, data: {} },
-  { id: "tank_n2", type: "push_button",  position: { x: 360, y: 80  }, data: { port: "1", pin: 1, varName: "left_btn" } },
+  { id: "tank_n2", type: "push_button",  position: { x: 360, y: 150  }, data: { port: "1", pin: 1, varName: "left_btn" } },
   { id: "tank_n3", type: "push_button",  position: { x: 360, y: 230 }, data: { port: "1", pin: 2, varName: "right_btn" } },
   { id: "tank_n4", type: "push_button",  position: { x: 360, y: 380 }, data: { port: "1", pin: 3, varName: "turbo_btn" } },
   {
@@ -303,7 +303,7 @@ const forkliftEdges: Edge[] = [
 // ─── Turret ───────────────────────────────────────────────────────────────────
 const turretNodes: Node[] = [
   { id: "tur_n1", type: "forever_loop", position: { x: 100, y: 100 }, data: {} },
-  { id: "tur_n2", type: "push_button",  position: { x: 360, y: 80  }, data: { port: "1", pin: 1, varName: "pan_left" } },
+  { id: "tur_n2", type: "push_button",  position: { x: 360, y: 150  }, data: { port: "1", pin: 1, varName: "pan_left" } },
   { id: "tur_n3", type: "push_button",  position: { x: 360, y: 230 }, data: { port: "1", pin: 2, varName: "pan_right" } },
   { id: "tur_n4", type: "servo_motor",  position: { x: 360, y: 380 }, data: { pin: 4, angle: 90 } },
   { id: "tur_n5", type: "push_button",  position: { x: 360, y: 530 }, data: { port: "1", pin: 3, varName: "tilt_up" } },

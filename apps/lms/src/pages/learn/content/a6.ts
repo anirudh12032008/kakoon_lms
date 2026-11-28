@@ -477,6 +477,7 @@ result:   11 22 00 33   ✓`, caption: "COBS by hand. Overhead is at most one by
       { t: "h", text: "Integrity with a CRC" },
       { t: "p", text: "A **cyclic redundancy check** treats the frame's bits as a polynomial and divides it by a fixed generator polynomial; the remainder is the CRC. The sender appends it; the receiver recomputes it over the received bytes and drops the frame if they differ. This lesson uses **CRC-16/CCITT-FALSE**: polynomial 0x1021, initial value 0xFFFF. A 16-bit CRC detects every single-bit and double-bit error, every odd number of bit errors, and every burst of errors up to 16 bits long, and lets through only about 1 in 65 536 random corruptions. A simple sum of bytes, by contrast, misses two bytes swapped and many common errors." },
       { t: "p", text: "Check value: every CRC variant has a published result for the ASCII string `123456789`. For CRC-16/CCITT-FALSE it is **0x29B1**. Test your implementation against it before you trust it; the Python program below does so in its self-test." },
+      { t: "widget", id: "cobs-framer" },
 
       { t: "h", text: "The microcontroller end" },
       { t: "p", text: "This sketch compiles for the Arduino Uno (arduino:avr:uno) and the ESP32 DevKit with the Arduino core 3.x. It reports the analogue reading on A0 at 10 Hz (on the ESP32, A0 is GPIO 36, an input-only ADC pin; keep its input under 3.3 V) and obeys LED commands, acknowledging each. On the Uno the LED is the on-board one on D13; on an ESP32 DevKit, connect an LED and resistor to GPIO 13." },

@@ -90,6 +90,8 @@ export interface NodeCanvasRef {
   addNode: (type: string, data?: Record<string, unknown>) => string;
   removeNode: (id: string) => void;
   getRequiredLibraries: () => string[];
+  /** Pan and zoom so this node is in view (tutorial walkthroughs). */
+  focusNode: (id: string) => void;
 }
 
 interface NodeCanvasProps {
@@ -126,7 +128,7 @@ function NodeCanvasInner({
   const MIN_ZOOM = 0.35;
   const MAX_ZOOM = 2;
   const wrapperRef = useRef<HTMLDivElement>(null);
-  const { screenToFlowPosition, getViewport } = useReactFlow();
+  const { screenToFlowPosition, getViewport, fitView } = useReactFlow();
 
   // ── Undo / redo history ────────────────────────────────────────────────────
   // Live mirrors of state so history helpers always read the latest snapshot
@@ -403,6 +405,10 @@ function NodeCanvasInner({
       recordHistory();
       setNodes((nds) => nds.filter((n) => n.id !== id));
       setEdges((eds) => eds.filter((e) => e.source !== id && e.target !== id));
+    },
+    focusNode: (id: string) => {
+      const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      void fitView({ nodes: [{ id }], padding: 0.8, maxZoom: FIT_VIEW_MAX_ZOOM, duration: still ? 0 : 400 });
     },
     getRequiredLibraries: () => {
       const code = generateCode(nodes, edges);

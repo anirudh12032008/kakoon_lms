@@ -109,6 +109,7 @@ def main():
 if __name__ == "__main__":
     main()`, caption: "Subscribing to a sensor topic with qos_profile_sensor_data (best effort, keep last 5)." },
       { t: "note", kind: "tip", text: "When a subscriber receives nothing, check three things in order: the topic name (`ros2 topic list`), the message type (`ros2 topic info`), and the QoS (`ros2 topic info -v`). Then check `ROS_DOMAIN_ID` on both machines." },
+      { t: "widget", id: "qos-matcher" },
 
       { t: "deep", title: "How discovery and DDS actually work", blocks: [
         { t: "p", text: "Each DDS participant (roughly, each process) periodically multicasts announcements on UDP: \"I exist, I publish /scan of type LaserScan with these QoS\". Every other participant matches publishers and subscribers by topic name, type and QoS, then sends data directly between them, by unicast UDP or shared memory on the same machine. The domain ID selects the UDP port numbers (port = 7400 + 250 × domain + offset in the standard mapping), which is why different domains do not see each other." },
