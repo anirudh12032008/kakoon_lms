@@ -88,7 +88,7 @@ export default function DigitalFilters() {
       <Plot x={[0, 199]} y={[-1, 3]} xLabel="sample number n" yLabel="value"
         series={[
           { label: "raw", points: pts(raw), color: "var(--k-border-strong)" },
-          { label: "filtered", points: pts(out), color: "var(--k-primary)" },
+          { label: "filtered", points: pts(out), color: "var(--k-primary-text)" },
           { label: "true step", points: [[0, 0], [50, 0], [50, 1], [199, 1]], dashed: true, color: "var(--k-success)" },
         ]} />
       <Readouts items={items} />

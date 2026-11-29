@@ -98,7 +98,7 @@ function Lamp({ x, y, on, fill, letter }: { x: number; y: number; on: boolean; f
   return (
     <g>
       <circle cx={x} cy={y} r={11} fill={on ? fill : "none"} stroke={on ? fill : "var(--k-border)"} strokeWidth={2} />
-      <text x={x} y={y + 4} textAnchor="middle" fontSize="10" fontWeight={700} fill={on ? "var(--k-base-200)" : "currentColor"}>{on ? letter : ""}</text>
+      <text x={x} y={y + 4} textAnchor="middle" fontSize="10" fontWeight={700} fill={fill.includes("error") ? "#fff" : "#111"}>{on ? letter : ""}</text>
     </g>
   );
 }
@@ -154,7 +154,7 @@ export default function FsmStepper() {
             <path d="M0,0 L10,5 L0,10 z" fill="var(--k-border)" />
           </marker>
           <marker id="fsm-arrow-hot" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
-            <path d="M0,0 L10,5 L0,10 z" fill="var(--k-primary)" />
+            <path d="M0,0 L10,5 L0,10 z" fill="var(--k-primary-text)" />
           </marker>
         </defs>
         <g fontSize="12" fill="currentColor">
@@ -163,9 +163,9 @@ export default function FsmStepper() {
             const hot = last && last.from === e.from && last.to === e.to;
             return (
               <g key={`${e.from}-${e.to}`}>
-                <line x1={x1} y1={y1} x2={x2} y2={y2} stroke={hot ? "var(--k-primary)" : "var(--k-border)"} strokeWidth={hot ? 3 : 1.5}
+                <line x1={x1} y1={y1} x2={x2} y2={y2} stroke={hot ? "var(--k-primary-text)" : "var(--k-border)"} strokeWidth={hot ? 3 : 1.5}
                   markerEnd={`url(#${hot ? "fsm-arrow-hot" : "fsm-arrow"})`} />
-                <text x={e.lx} y={e.ly} textAnchor={e.anchor ?? "middle"} fontWeight={hot ? 700 : 400} fill={hot ? "var(--k-primary)" : "currentColor"}>{e.label}</text>
+                <text x={e.lx} y={e.ly} textAnchor={e.anchor ?? "middle"} fontWeight={hot ? 700 : 400} fill={hot ? "var(--k-primary-text)" : "currentColor"}>{e.label}</text>
               </g>
             );
           })}
@@ -174,10 +174,10 @@ export default function FsmStepper() {
             return (
               <g key={s}>
                 <rect x={x - BW / 2} y={y - BH / 2} width={BW} height={BH} rx={8}
-                  fill={cur ? "var(--k-primary)" : "var(--k-base-200)"} fillOpacity={cur ? 0.15 : 1}
-                  stroke={cur ? "var(--k-primary)" : "var(--k-border)"} strokeWidth={cur ? 3 : 1.5} />
-                <text x={x} y={y + (cur ? -1 : 5)} textAnchor="middle" fontSize="13" fontWeight={cur ? 700 : 500} fill={cur ? "var(--k-primary)" : "currentColor"}>{s}</text>
-                {cur && <text x={x} y={y + 14} textAnchor="middle" fontSize="11" fontWeight={700} fill="var(--k-primary)">now: {sec(inState)}</text>}
+                  fill={cur ? "var(--k-primary-text)" : "var(--k-base-200)"} fillOpacity={cur ? 0.15 : 1}
+                  stroke={cur ? "var(--k-primary-text)" : "var(--k-border)"} strokeWidth={cur ? 3 : 1.5} />
+                <text x={x} y={y + (cur ? -1 : 5)} textAnchor="middle" fontSize="13" fontWeight={cur ? 700 : 500} fill={cur ? "var(--k-primary-text)" : "currentColor"}>{s}</text>
+                {cur && <text x={x} y={y + 14} textAnchor="middle" fontSize="11" fontWeight={700} fill="var(--k-primary-text)">now: {sec(inState)}</text>}
               </g>
             );
           })}

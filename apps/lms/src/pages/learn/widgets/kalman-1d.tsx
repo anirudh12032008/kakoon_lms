@@ -90,7 +90,7 @@ export default function Kalman1d() {
         series={[
           { label: "measurements z", points: pts(z), color: "var(--k-border-strong)" },
           { label: "truth", points: pts(truth), color: "var(--k-success)", dashed: true },
-          { label: "estimate x̂", points: pts(est), color: "var(--k-primary)" },
+          { label: "estimate x̂", points: pts(est), color: "var(--k-primary-text)" },
           { label: "x̂ + 2σ", points: pts(est.map((e, k) => e + 2 * Math.sqrt(vars[k]))), color: "var(--k-warning)", dashed: true },
           { label: "x̂ - 2σ", points: pts(est.map((e, k) => e - 2 * Math.sqrt(vars[k]))), color: "var(--k-warning)", dashed: true },
         ]} />

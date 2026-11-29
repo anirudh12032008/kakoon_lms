@@ -29,7 +29,7 @@ const lessons: ModuleContent = {
 
 p = 1 - 1 / (1 + e^l)`, caption: "Add the log-odds of the inverse sensor model; subtract the prior l_0 (zero for a 0.5 prior)." },
       { t: "p", text: "Here p(occ | z) is the **inverse sensor model**: how likely the cell is occupied given this one reading. Typical values: 0.7 for the cell at the beam's end, 0.4 for cells the beam passed through. Worked example with l_0 = 0: the hit increment is log(0.7 / 0.3) = 0.847 and the miss increment is log(0.4 / 0.6) = -0.405. A cell hit by three scans in a row reaches l = 3 × 0.847 = 2.542, or p = 1 - 1 / (1 + e^2.542) = 0.927. If a fourth beam then passes through it (a person walked away), l = 2.542 - 0.405 = 2.136 and p = 0.894. Check: e^2.136 ≈ 8.47, so p = 8.47 / 9.47 = 0.894." },
-      { t: "p", text: "Two practical details. **Clamp** l between limits (say ±3.5) so a cell that was occupied for a minute can still become free when the door opens. And because the miss increment is smaller in magnitude than the hit, a cell needs several clear passes to undo one hit; this deliberately favours keeping obstacles, which is the safer error." },
+      { t: "p", text: "Two practical details. **Clamp** l between limits (say ±3.5) so a cell that was occupied for a minute can still become free when the door opens. And because the miss increment is smaller in magnitude than the hit, a cell needs about two clear passes to undo one hit (0.847 / 0.405 ≈ 2.1); this deliberately favours keeping obstacles, which is the safer error." },
 
       { t: "h", text: "Localisation as a filtering problem" },
       { t: "p", text: "With a map in hand, localisation means estimating the pose x = (x, y, θ) from controls u (odometry) and measurements z (scans). The Bayes filter you met in a9 does it in two steps every cycle: **predict** with a motion model p(x_t | x_{t-1}, u_t), then **correct** with a sensor model p(z_t | x_t, map). The Kalman filter implements this with a single Gaussian. That fails here because the belief is often not one blob. In a corridor with identical doors, the robot genuinely could be at any of several places, and only later readings can decide. A representation that can hold several peaks is needed." },
@@ -80,7 +80,7 @@ def low_variance_resample(particles, weights):
     out, c, i = [], weights[0], 0
     for m in range(n):
         u = r + m * step
-        while u > c:
+        while u > c and i < n - 1:   # second test guards against float rounding
             i += 1
             c += weights[i]
         out.append(particles[i])
@@ -158,9 +158,9 @@ l_t = log-odds(m | z_t) + l_{t-1} - l_0`, caption: "The odds ratio turns the pro
     quiz: [
       {
         q: "With l_0 = 0 and a hit increment of log(0.7/0.3) ≈ 0.85, what is a cell's occupancy probability after two hits?",
-        options: ["0.70", "0.85", "0.84", "0.49"],
+        options: ["0.70", "0.93", "0.84", "0.49"],
         answer: 2,
-        why: "l = 1.69, e^1.69 ≈ 5.44, so p = 5.44 / 6.44 ≈ 0.84.",
+        why: "l = 2 × 0.847 = 1.69, e^1.69 ≈ 5.44, so p = 5.44 / 6.44 ≈ 0.84 (exactly 49/58). 0.93 is the value after three hits.",
       },
       {
         q: "Why does a particle filter suit localisation in a corridor of identical doors better than a Kalman filter?",
@@ -249,7 +249,7 @@ e_ij = z_ij ⊖ (x_j ⊖ x_i)`, caption: "Nonlinear least squares, solved with G
       { t: "p", text: "When a loop closes, the error on that edge is large, and the optimiser spreads the correction smoothly along every pose in the loop rather than dumping it at the end. The map is then simply re-rendered from the corrected poses and their stored scans. Because each pose connects only to a few others, the system is sparse and solves in milliseconds even with thousands of nodes. The **front end** (scan matching and loop detection) produces the graph; the **back end** optimises it. A wrong loop closure (two similar rooms matched) is catastrophic, so front ends demand strong scan match scores before adding one." },
 
       { t: "h", text: "slam_toolbox in ROS 2" },
-      { t: "p", text: "**slam_toolbox** is the standard 2D LiDAR SLAM package for ROS 2 and Nav2. It uses correlative scan matching for the front end, a sparse pose graph solved with Ceres for the back end, and has modes for mapping, continuing a saved map (lifelong mapping) and pure localisation. It needs three things from your robot: a `sensor_msgs/LaserScan` on `/scan`, a TF transform `odom` to `base_link` from odometry, and a static `base_link` to laser frame transform. It publishes `/map` and the `map` to `odom` transform." },
+      { t: "p", text: "**slam_toolbox** is the standard 2D LiDAR SLAM package for ROS 2 and Nav2. It uses correlative scan matching for the front end, a sparse pose graph solved with Ceres for the back end, and has modes for mapping, continuing a saved map (lifelong mapping) and pure localisation. It needs three things from your robot: a `sensor_msgs/LaserScan` on `/scan`, a TF transform `odom` to `base_link` from odometry, and a static `base_link` to laser frame transform. (Its shipped parameter file sets `base_frame: base_footprint`; if your robot has no such frame, change it to `base_link`.) It publishes `/map` and the `map` to `odom` transform." },
       { t: "diagram", text: String.raw`  map ──(slam_toolbox or AMCL)──▶ odom ──(odometry / EKF)──▶ base_link ──(URDF)──▶ laser`, caption: "The ROS TF chain (REP 105). map to odom jumps when corrected; odom to base_link is smooth but drifts." },
       { t: "p", text: "This split is worth understanding. The `odom` frame is continuous: the robot's pose in it never jumps, which is what a controller needs, but it drifts. The `map` frame is globally correct but jumps whenever SLAM or AMCL corrects it. Instead of moving the robot in `map`, the localiser publishes the correction as the `map` to `odom` transform." },
       { t: "snippet", lang: "bash", code: String.raw`# Install (Lyrical shown; replace lyrical with jazzy on Jazzy)
@@ -287,7 +287,7 @@ t = q̄ - R p̄`, caption: "Centre both point sets, align their cross covariance
       ] },
     ],
     mistakes: [
-      "**Missing or wrong TF.** slam_toolbox silently drops scans if it cannot look up `odom` to `base_link` or `base_link` to the laser frame at the scan's time stamp. Check with `ros2 run tf2_tools view_frames`.",
+      "**Missing or wrong TF.** slam_toolbox drops scans, with only a message filter warning in the log, if it cannot look up `odom` to `base_link` or `base_link` to the laser frame at the scan's time stamp. Check with `ros2 run tf2_tools view_frames`.",
       "**Driving fast and spinning on the spot.** Scans then barely overlap and are motion distorted, and scan matching slips.",
       "**Never closing a loop.** Without returning to known places, drift is never corrected and long walls come out curved.",
       "**Publishing odom to base_link twice.** If both the wheel driver and an EKF publish it, TF flickers between them and maps smear.",
@@ -443,7 +443,7 @@ if __name__ == "__main__":
     print(f"cells: {len(path)}, length: {length:.3f}")
     for r, row in enumerate(grid):
         print("".join("*" if (r, c) in path else ch for c, ch in enumerate(row)))`, caption: "Grid A* with octile heuristic and no corner cutting. Cells are (row, column)." },
-      { t: "p", text: "The goal sits inside a pocket open only at the bottom, so the path must go down the left side, along the bottom row and up into the pocket. The run gives 11 cells and length 11.243. Check: the path has 3 diagonal steps and 7 straight steps, so 3 × 1.414 + 7 = 4.243 + 7 = 11.243. The heuristic at the start was octile((0,0), (4,5)) = 5 + 0.414 × 4 = 6.657, below the true 11.243, as admissibility requires." },
+      { t: "p", text: "The walls block the straight line to the goal, whose pocket is open only at the bottom and to the right. The shortest route goes down the left side, along the bottom row and up into the pocket; the way round the top and right is about 15 long. The run gives 11 cells and length 11.243. Check: the path has 3 diagonal steps and 7 straight steps, so 3 × 1.414 + 7 = 4.243 + 7 = 11.243. The heuristic at the start was octile((0,0), (4,5)) = 5 + 0.414 × 4 = 6.657, below the true 11.243, as admissibility requires." },
       { t: "widget", id: "astar-grid" },
       { t: "note", kind: "tip", text: "Grid paths zigzag at 45° steps. Real planners smooth the result, or plan on a costmap where cost rises near obstacles so the path keeps to the middle of corridors." },
 
@@ -608,7 +608,7 @@ d = 0.70 m:  252 · e^(-1.44) = 252 × 0.237 ≈ 60`, caption: "Inflation cost a
         ["`nav2_regulated_pure_pursuit_controller::RegulatedPurePursuitController`", "Controller: regulated pure pursuit", "Simple, predictable path following indoors"],
         ["`nav2_mppi_controller::MPPIController`", "Controller: model predictive path integral", "The default in current releases; smooth, handles dynamics, needs more CPU"],
       ], caption: "Plugin names as in the Jazzy and Lyrical nav2_params.yaml." },
-      { t: "p", text: "**MPPI** samples thousands of noisy control sequences over a short horizon, simulates each with a motion model, scores them with critics (path following, obstacle cost, goal) and takes a cost-weighted average. It runs comfortably on a Pi 5 class computer at modest settings. On a slow single-board computer, RPP is a lighter alternative." },
+      { t: "p", text: "**MPPI** samples thousands of noisy control sequences over a short horizon, simulates each with a motion model, scores them with critics (path following, obstacle cost, goal) and takes a cost-weighted average. The Nav2 documentation quotes 50 Hz or more on a modest laptop-class Intel CPU. On a Raspberry Pi you will probably have to cut the batch size and number of time steps, and RPP is the lighter alternative." },
 
       { t: "h", text: "Localisation in Nav2" },
       { t: "p", text: "For navigation in a saved map, launch `map_server` (serves the PGM and YAML on `/map`) and **AMCL** (the particle filter from lesson 1, `robot_model_type: nav2_amcl::DifferentialMotionModel`, `laser_model_type: likelihood_field`). AMCL publishes `map` to `odom`. Set the initial pose in RViz with \"2D Pose Estimate\" and watch the particle cloud (`/particle_cloud`) shrink as the robot moves. Alternatively run slam_toolbox in mapping mode alongside Nav2 and navigate while you map." },
@@ -655,7 +655,7 @@ ros2 run robot_localization ekf_node --ros-args --params-file ekf.yaml
 
 # 3a. First run: map while navigating
 ros2 launch nav2_bringup navigation_launch.py params_file:=nav2_params.yaml
-ros2 launch slam_toolbox online_async_launch.py
+ros2 launch slam_toolbox online_async_launch.py use_sim_time:=false
 ros2 run nav2_map_server map_saver_cli -f ~/maps/lab
 
 # 3b. Later runs: localise in the saved map
@@ -681,7 +681,7 @@ ros2 launch nav2_bringup rviz_launch.py`, caption: "The bring-up sequence. Copy 
         <ClearEntireCostmap service_name="local_costmap/clear_entirely_local_costmap"/>
         <Spin spin_dist="1.57"/>
         <Wait wait_duration="5.0"/>
-        <BackUp backup_dist="0.30" backup_speed="0.05"/>
+        <BackUp backup_dist="0.30" backup_speed="0.15"/>
       </Sequence>
     </RecoveryNode>
   </BehaviorTree>
@@ -699,7 +699,7 @@ ros2 launch nav2_bringup rviz_launch.py`, caption: "The bring-up sequence. Copy 
       "**Two publishers of odom to base_link.** When the EKF publishes TF, disable the wheel driver's TF.",
       "**Zero covariances on sensor messages.** The EKF then treats the sensor as perfect and the fusion misbehaves.",
       "**Fusing absolute yaw from a magnetometer indoors.** Steel and motor currents distort it; fuse gyro yaw rate instead.",
-      "**Forgetting the initial pose.** AMCL starts at the origin unless you set it, and the robot plans from the wrong place.",
+      "**Forgetting the initial pose.** Until you set it, AMCL publishes no `map` to `odom` transform (it logs \"Please set the initial pose...\"), so Nav2 cannot plan and goals fail.",
     ],
     practice: {
       kind: "bench",

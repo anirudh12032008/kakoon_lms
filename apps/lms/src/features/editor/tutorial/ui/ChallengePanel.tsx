@@ -4,6 +4,7 @@ import { Check, ChevronDown, ChevronRight, Circle, Flag, Lightbulb, Search, X } 
 import type { Tutorial } from "../lib/tutorials";
 import type { TutorialGuide, TutorialMode } from "../lib/guide";
 import { blockTitle, checkChallenge, hintFor, progressOf, type Requirement } from "../lib/challenge";
+import { SignalWiring } from "./TutorialHelper";
 
 export interface ChallengePanelProps {
   tutorial: Tutorial;
@@ -47,7 +48,8 @@ export function ChallengePanel({ tutorial, guide, nodes, edges, onQuit, onComple
   const [focusId, setFocusId] = useState<string | null>(null);
   const [announce, setAnnounce] = useState("");
   const [confirmQuit, setConfirmQuit] = useState(false);
-  const completedRef = useRef(false);
+  const [saved, setSaved] = useState(false);
+  const bodyRef = useRef<HTMLDivElement>(null);
   const prevDone = useRef<Set<string> | null>(null);
   const itemRefs = useRef(new Map<string, HTMLLIElement>());
 
@@ -89,9 +91,16 @@ export function ChallengePanel({ tutorial, guide, nodes, edges, onQuit, onComple
     });
   };
 
+  // The finish card is the first thing in the list: bring it into view when the last item is ticked.
+  useEffect(() => {
+    if (!allDone) return;
+    requestAnimationFrame(() => bodyRef.current?.scrollTo({ top: 0 }));
+  }, [allDone]);
+
   const finish = () => {
-    if (completedRef.current) return;
-    completedRef.current = true;
+    if (saved) return;
+    setSaved(true);
+    setAnnounce("Saved. This project now shows Challenge done in the examples.");
     onComplete();
   };
 
@@ -115,7 +124,7 @@ export function ChallengePanel({ tutorial, guide, nodes, edges, onQuit, onComple
           aria-expanded={open}
           className="flex min-h-11 min-w-0 flex-1 items-center gap-2 rounded-lg px-1.5 text-left hover:bg-hover"
         >
-          <Flag className="h-4 w-4 shrink-0 text-[var(--k-primary)]" aria-hidden />
+          <Flag className="h-4 w-4 shrink-0 text-primary-c" aria-hidden />
           <span className="min-w-0 flex-1">
             <span className="block text-[11px] font-semibold uppercase tracking-wide text-sub">Challenge</span>
             <span className="block truncate text-[13px] font-bold">{tutorial.title}</span>
@@ -135,7 +144,7 @@ export function ChallengePanel({ tutorial, guide, nodes, edges, onQuit, onComple
           role="progressbar" aria-label="Challenge progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={progress}
           className="h-1.5 w-full overflow-hidden rounded-full bg-raised"
         >
-          <div className="h-full rounded-full bg-[var(--k-primary)] motion-safe:transition-all motion-safe:duration-500" style={{ width: `${progress}%` }} />
+          <div className="h-full rounded-full bg-[var(--k-primary-text)] motion-safe:transition-all motion-safe:duration-500" style={{ width: `${progress}%` }} />
         </div>
       </div>
 
@@ -150,7 +159,7 @@ export function ChallengePanel({ tutorial, guide, nodes, edges, onQuit, onComple
       )}
 
       {open && (
-        <div className="min-h-0 flex-1 overflow-y-auto px-3 pb-3 pt-2 text-[13px]">
+        <div ref={bodyRef} className="min-h-0 flex-1 overflow-y-auto px-3 pb-3 pt-2 text-[13px]">
           {allDone ? (
             <div className="rounded-xl border border-subtle bg-raised p-3">
               <p className="flex items-center gap-2 font-bold text-success-c">
@@ -161,7 +170,12 @@ export function ChallengePanel({ tutorial, guide, nodes, edges, onQuit, onComple
                 <ul className="mt-2 list-disc space-y-0.5 pl-4 text-sub">{guide.observe.map((o) => <li key={o}>{o}</li>)}</ul>
               ) : null}
               <div className="mt-3 flex flex-col gap-2">
-                <button type="button" className={btnPrimary} onClick={finish}>I'm done</button>
+                {saved
+                  ? <>
+                    <p className="flex items-start gap-2 text-[12px] text-success-c"><Check className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />Saved. This project now shows "Challenge done" in the examples.</p>
+                    <button type="button" className={btnPrimary} onClick={onQuit}>Close challenge</button>
+                  </>
+                  : <button type="button" className={btnPrimary} onClick={finish}>I'm done</button>}
                 <button type="button" className={btnGhost} onClick={() => onSwitchMode("explore")}>Explore the reference solution</button>
                 <button type="button" className={btnGhost} onClick={() => onSwitchMode("guided")}>Try guided mode</button>
               </div>
@@ -175,6 +189,8 @@ export function ChallengePanel({ tutorial, guide, nodes, edges, onQuit, onComple
                   <ul className="mt-1 list-disc space-y-0.5 pl-4 text-sub">{parts.map((p) => <li key={p}>{p}</li>)}</ul>
                 </>
               )}
+              <h3 className="mb-1 mt-3 text-[11px] font-semibold uppercase tracking-wide text-sub">Wiring</h3>
+              <SignalWiring tutorial={tutorial} />
             </>
           )}
 
@@ -195,7 +211,7 @@ export function ChallengePanel({ tutorial, guide, nodes, edges, onQuit, onComple
                         key={r.id}
                         ref={(el) => { if (el) itemRefs.current.set(r.id, el); else itemRefs.current.delete(r.id); }}
                         tabIndex={focused ? -1 : undefined}
-                        className={`rounded-lg px-2 py-1.5 outline-none ${focused ? "border border-[var(--k-primary)] bg-raised" : "border border-transparent"}`}
+                        className={`rounded-lg px-2 py-1.5 outline-none ${focused ? "border border-[var(--k-focus)] bg-raised" : "border border-transparent"}`}
                       >
                         <div className="flex items-start gap-2">
                           {r.done

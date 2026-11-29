@@ -193,7 +193,7 @@ export default function AvrTimer() {
                   <tr key={s.N} className="border-t border-subtle">
                     <td className="py-1">{s.N}</td><td>{s.top}</td><td>{hz(s.f)}</td>
                     <td className={Math.abs(s.err) < 1e-9 ? "text-success-c" : Math.abs(s.err) > 0.01 ? "text-warning-c" : ""}>{Math.abs(s.err) < 1e-9 ? "exact" : `${(100 * s.err).toFixed(3)} %`}</td>
-                    <td><button type="button" onClick={() => { setN(s.N); setTop(s.top); }} className="rounded border border-subtle px-2 font-sans font-semibold hover:bg-hover" aria-label={`Use N = ${s.N}, TOP = ${s.top}`}>Use</button></td>
+                    <td><button type="button" onClick={() => { setN(s.N); setTop(s.top); }} className="min-h-8 rounded border border-subtle px-3 font-sans font-semibold hover:bg-hover" aria-label={`Use N = ${s.N}, TOP = ${s.top}`}>Use</button></td>
                   </tr>
                 ))}
               </tbody>

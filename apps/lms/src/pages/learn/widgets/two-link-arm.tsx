@@ -94,7 +94,7 @@ export default function TwoLinkArm() {
       <svg ref={svg} viewBox="0 0 400 400" role="img" aria-label={label}
         className={`mx-auto w-full max-w-[420px] select-none text-sub ${mode === "ik" ? "cursor-crosshair touch-none" : ""}`}
         onPointerDown={drag} onPointerMove={drag}>
-        <path d={ring(outer) + ring(inner)} fillRule="evenodd" fill="var(--k-primary)" fillOpacity={0.1} stroke="var(--k-primary)" strokeDasharray="4 4" />
+        <path d={ring(outer) + ring(inner)} fillRule="evenodd" fill="var(--k-primary-text)" fillOpacity={0.1} stroke="var(--k-primary-text)" strokeDasharray="4 4" />
         <line x1={0} x2={400} y1={200} y2={200} stroke="var(--k-border)" />
         <line x1={200} x2={200} y1={0} y2={400} stroke="var(--k-border)" />
         <g fontSize="12" fill="currentColor">
@@ -103,7 +103,7 @@ export default function TwoLinkArm() {
           <text x={8} y={392}>shaded ring: reachable workspace</text>
         </g>
         <polyline points={`${sx(0)},${sy(0)} ${sx(p.ex)},${sy(p.ey)} ${sx(p.x)},${sy(p.y)}`} fill="none"
-          stroke={reachable ? "var(--k-primary)" : "var(--k-border-strong)"} strokeWidth={8} strokeLinecap="round" strokeLinejoin="round"
+          stroke={reachable ? "var(--k-primary-text)" : "var(--k-border-strong)"} strokeWidth={8} strokeLinecap="round" strokeLinejoin="round"
           strokeDasharray={reachable ? undefined : "2 12"} />
         {[[0, 0], [p.ex, p.ey]].map(([x, y], i) => <circle key={i} cx={sx(x)} cy={sy(y)} r={6} fill="var(--k-base-300)" stroke="currentColor" strokeWidth={2} />)}
         {mode === "ik" && <g>
@@ -111,7 +111,7 @@ export default function TwoLinkArm() {
           <line x1={sx(tx)} x2={sx(tx)} y1={sy(ty) - 9} y2={sy(ty) + 9} stroke={reachable ? "var(--k-success)" : "var(--k-error)"} strokeWidth={2.5} />
           <circle cx={sx(tx)} cy={sy(ty)} r={13} fill="transparent" stroke={reachable ? "var(--k-success)" : "var(--k-error)"} strokeWidth={1.5} />
           {!reachable && <text x={sx(tx)} y={sy(ty) < 40 ? sy(ty) + 28 : sy(ty) - 18}
-            textAnchor={sx(tx) > 320 ? "end" : sx(tx) < 80 ? "start" : "middle"} fontSize="13" fontWeight="600" fill="var(--k-error)">unreachable</text>}
+            textAnchor={sx(tx) > 320 ? "end" : sx(tx) < 80 ? "start" : "middle"} fontSize="13" fontWeight="600" fill="var(--k-error-text)">unreachable</text>}
         </g>}
       </svg>
       <Readouts items={mode === "ik" ? [

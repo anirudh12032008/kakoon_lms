@@ -6,6 +6,7 @@ import { buildLaunchContext, EDITOR_MODE_PRESETS } from "@/entities/editor-launc
 import { XpToastHost, useGamification } from "@/entities/gamification";
 import { ErrorToastHost } from "@/shared/error/ErrorToastHost";
 import { useAuth } from "@/shared/auth/AuthContext";
+import { useProgressSync } from "@/pages/learn/model/useProgressSync";
 import { AnimationProvider } from "@/shared/context/AnimationContext";
 import { NodeModeProvider } from "@/shared/context/NodeModeContext";
 import { AdminPage } from "@/pages/admin/ui/AdminPage";
@@ -22,6 +23,8 @@ import { SharedProjectPage } from "@/pages/projects/ui/SharedProjectPage";
 const EditorPage = lazy(() => import("@/pages/editor/ui/EditorPage"));
 const LearnPage = lazy(() => import("@/pages/learn/ui/LearnPages").then((m) => ({ default: m.LearnPage })));
 const LessonPage = lazy(() => import("@/pages/learn/ui/LearnPages").then((m) => ({ default: m.LessonPage })));
+const ReviewPage = lazy(() => import("@/pages/learn/ui/ReviewPage"));
+const ClassProgressPage = lazy(() => import("@/pages/learn/ui/ClassProgressPage"));
 
 /** Keeps the gamification store pointed at the signed-in user's profile. */
 function GamificationBridge() {
@@ -30,6 +33,12 @@ function GamificationBridge() {
   useEffect(() => {
     setUser(user?.id ?? null);
   }, [user?.id, setUser]);
+  return null;
+}
+
+/** Keeps lesson progress in step with the server for signed-in users. */
+function ProgressSyncBridge() {
+  useProgressSync();
   return null;
 }
 
@@ -85,6 +94,7 @@ export default function App() {
     <AnimationProvider>
       <NodeModeProvider>
         <GamificationBridge />
+        <ProgressSyncBridge />
         <XpToastHost />
         <ErrorToastHost />
         <Routes>
@@ -100,6 +110,8 @@ export default function App() {
           {/* Authenticated */}
           <Route element={<ProtectedRoute />}>
             <Route path="/learn" element={<Suspense fallback={null}><LearnPage /></Suspense>} />
+            <Route path="/learn/class" element={<Suspense fallback={null}><ClassProgressPage /></Suspense>} />
+            <Route path="/learn/review" element={<Suspense fallback={null}><ReviewPage /></Suspense>} />
             <Route path="/learn/:lessonId" element={<Suspense fallback={null}><LessonPage /></Suspense>} />
             <Route path="/courses" element={<CoursesPage />} />
             <Route path="/courses/:slug" element={<CourseDetailPage />} />

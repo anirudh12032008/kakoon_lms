@@ -173,7 +173,7 @@ export default function CobsFramer() {
             <div className="mt-1 flex flex-wrap gap-1">
               {blocks.map((bl, k) => (
                 <span key={k} className="inline-flex flex-wrap gap-1 rounded border border-dashed border-subtle p-0.5">
-                  <span className={`${cellCls} border-[var(--k-primary)] bg-primary-tint font-bold`}>{h2(bl.code)}</span>
+                  <span className={`${cellCls} border-[var(--k-primary-text)] bg-primary-tint font-bold`}>{h2(bl.code)}</span>
                   {bl.data.map((b, j) => <span key={j} className={`${cellCls} border-subtle`}>{h2(b)}</span>)}
                 </span>
               ))}

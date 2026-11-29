@@ -237,7 +237,7 @@ function Hand({ className }: { className: string }) {
 
 // ─── Intro ──────────────────────────────────────────────────────────────────
 
-function SignalWiring({ tutorial }: { tutorial: Tutorial }) {
+export function SignalWiring({ tutorial }: { tutorial: Tutorial }) {
   const boardId = useBoardStore((s) => s.boardId);
   const layout = BOARD_LAYOUTS[boardId];
   const rows = useMemo(() => {
@@ -576,6 +576,9 @@ export function TutorialHelper({
   const connectingPathRef = useRef<SVGPathElement>(null);
   const handRef = useRef<HTMLDivElement>(null);
   const fieldHighlightRef = useRef<HTMLDivElement>(null);
+  // The step card sits on the canvas: a hint whose target is under it says so in the card.
+  const cardRef = useRef<HTMLElement>(null);
+  const [covered, setCovered] = useState(false);
 
   // Bring the palette block into view when the hint asks for it.
   useEffect(() => {
@@ -609,8 +612,14 @@ export function TutorialHelper({
       el.querySelector("g")?.setAttribute("transform", `rotate(${rotate} 18 18)`);
     };
 
+    let wasCovered = false;
     const update = () => {
       hide(...all);
+      let hit = false;
+      const under = (p: { x: number; y: number } | null) => {
+        const c = cardRef.current?.getBoundingClientRect();
+        if (p && c && p.x >= c.left && p.x <= c.right && p.y >= c.top && p.y <= c.bottom) hit = true;
+      };
       if (step.actionType === "add_node" && step.nodeType) {
         const palItem = document.querySelector(`[data-node-type="${step.nodeType}"]`);
         const catBtn = document.querySelector(`[data-category-id="${getCategoryForNodeType(step.nodeType)}"]`);
@@ -657,6 +666,7 @@ export function TutorialHelper({
           };
           ring(srcHandleRingRef.current, s);
           ring(tgtHandleRingRef.current, g);
+          under(s); under(g);
           if (s && g) {
             if (svgConnectingRef.current) svgConnectingRef.current.style.display = "block";
             connectingPathRef.current?.setAttribute("d", `M ${s.x} ${s.y} C ${s.x + 90} ${s.y}, ${g.x - 90} ${g.y}, ${g.x} ${g.y}`);
@@ -673,6 +683,7 @@ export function TutorialHelper({
         const pill = fieldHighlightRef.current;
         if (fieldEl && pill) {
           const rect = fieldEl.getBoundingClientRect();
+          under({ x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 });
           pill.style.display = "flex";
           pill.style.left = `${rect.right + 12}px`;
           pill.style.top = `${rect.top + rect.height / 2 - 14}px`;
@@ -686,10 +697,11 @@ export function TutorialHelper({
           if (el) place(srcNodeOutlineRef.current, el.getBoundingClientRect(), 4);
         }
       }
+      if (hit !== wasCovered) { wasCovered = hit; setCovered(hit); }
       frame = requestAnimationFrame(update);
     };
     frame = requestAnimationFrame(update);
-    return () => { cancelAnimationFrame(frame); hide(...all); };
+    return () => { cancelAnimationFrame(frame); hide(...all); setCovered(false); };
   }, [showHint, step, nodes, tutorial.nodes, reducedMotion, canvasBox]);
 
   if (phase === "intro") {
@@ -702,7 +714,7 @@ export function TutorialHelper({
   const total = tutorial.steps.length;
   const progressPercent = Math.round((stepIndex / total) * 100);
   const pulse = reducedMotion ? "" : "animate-[pulse_1.5s_infinite]";
-  const outline = `fixed z-40 pointer-events-none rounded-lg border-2 border-[var(--k-primary)] bg-primary-tint ${pulse}`;
+  const outline = `fixed z-40 pointer-events-none rounded-lg border-2 border-[var(--k-focus)] bg-primary-tint ${pulse}`;
   const cardWidth = Math.min(520, Math.max(280, (canvasBox?.width ?? window.innerWidth) - 16));
   const narrow = cardWidth < 400;
   const dock = canvasBox
@@ -725,25 +737,25 @@ export function TutorialHelper({
       <div ref={catOutlineRef} style={{ display: "none" }} className={outline} aria-hidden="true" />
       <div ref={palOutlineRef} style={{ display: "none" }} className={outline} aria-hidden="true" />
       <div className="pointer-events-none fixed inset-0 z-40" style={{ clipPath: canvasBox?.clip }} aria-hidden="true">
-        <div ref={srcNodeOutlineRef} style={{ display: "none" }} className="fixed pointer-events-none rounded-xl border-2 border-[var(--k-primary)]" />
-        <div ref={tgtNodeOutlineRef} style={{ display: "none" }} className="fixed pointer-events-none rounded-xl border-2 border-[var(--k-primary)]" />
+        <div ref={srcNodeOutlineRef} style={{ display: "none" }} className="fixed pointer-events-none rounded-xl border-2 border-[var(--k-focus)]" />
+        <div ref={tgtNodeOutlineRef} style={{ display: "none" }} className="fixed pointer-events-none rounded-xl border-2 border-[var(--k-focus)]" />
         <svg ref={svgConnectingRef} style={{ display: "none" }} className="fixed inset-0 h-full w-full pointer-events-none">
-          <path ref={connectingPathRef} className="tut-dash" fill="none" stroke="var(--k-primary)" strokeWidth="4" strokeDasharray="8 6" strokeLinecap="round" />
+          <path ref={connectingPathRef} className="tut-dash" fill="none" stroke="var(--k-focus)" strokeWidth="4" strokeDasharray="8 6" strokeLinecap="round" />
         </svg>
         {[srcHandleRingRef, tgtHandleRingRef].map((r, i) => (
           <div key={i} ref={r} style={{ display: "none" }}
             className="fixed pointer-events-none h-8 w-8 -translate-x-1/2 -translate-y-1/2">
-            <div className="tut-ring absolute inset-0 rounded-full border-4 border-[var(--k-primary)]" />
-            <div className="absolute inset-[6px] rounded-full border-2 border-[var(--k-primary)] bg-primary-tint" />
+            <div className="tut-ring absolute inset-0 rounded-full border-4 border-[var(--k-focus)]" />
+            <div className="absolute inset-[6px] rounded-full border-2 border-[var(--k-focus)] bg-primary-tint" />
           </div>
         ))}
       </div>
-      <div ref={handRef} aria-hidden="true" style={{ display: "none" }} className="fixed z-[999] pointer-events-none -translate-x-1/2 -translate-y-1/2">
+      <div ref={handRef} aria-hidden="true" style={{ display: "none" }} className="fixed z-40 pointer-events-none -translate-x-1/2 -translate-y-1/2">
         <Hand className="tut-hand" />
       </div>
       <div ref={fieldHighlightRef} aria-hidden="true" style={{ display: "none" }}
-        className="fixed z-[999] pointer-events-none select-none items-center rounded-md bg-brand-gradient px-3 py-1.5 text-xs font-bold text-on-primary shadow-lg">
-        <div className="absolute right-full top-1/2 -translate-y-1/2 border-[6px] border-transparent border-r-[var(--k-primary)]" />
+        className="fixed z-40 pointer-events-none select-none items-center rounded-md bg-brand-gradient px-3 py-1.5 text-xs font-bold text-on-primary shadow-lg">
+        <div className="absolute right-full top-1/2 -translate-y-1/2 border-[6px] border-transparent border-r-[var(--k-focus)]" />
         <span />
       </div>
 
@@ -757,6 +769,7 @@ export function TutorialHelper({
         style={{ left: dock.left, bottom: dock.bottom, width: cardWidth }}
       >
         <section
+          ref={cardRef}
           aria-label={`Guided build: ${tutorial.title}`}
           className="pointer-events-auto overflow-hidden rounded-lg border border-subtle bg-panel text-body shadow-xl"
         >
@@ -767,7 +780,7 @@ export function TutorialHelper({
                 return (
                   <li key={s.id} aria-current={current ? "step" : undefined}
                     className={`flex items-start gap-2 rounded-md px-2 py-1.5 text-[12px] leading-snug ${current ? "bg-primary-tint text-body" : done ? "text-sub" : "text-hint"}`}>
-                    <span className={`mt-px flex h-4 w-4 shrink-0 items-center justify-center rounded-full border text-[10px] font-bold ${done ? "border-success-tint bg-success-tint text-success-c" : current ? "border-[var(--k-primary)] text-primary-c" : "border-subtle"}`}>
+                    <span className={`mt-px flex h-4 w-4 shrink-0 items-center justify-center rounded-full border text-[10px] font-bold ${done ? "border-success-tint bg-success-tint text-success-c" : current ? "border-[var(--k-focus)] text-primary-c" : "border-subtle"}`}>
                       {done ? <Check className="h-3 w-3" aria-hidden="true" /> : idx + 1}
                     </span>
                     <span className={done ? "line-through" : ""}>{copyFor(s).title}</span>
@@ -805,6 +818,11 @@ export function TutorialHelper({
               <h2 className="text-[15px] font-bold leading-snug text-body">{copy.title}</h2>
               <p className="mt-1 text-[13px] leading-relaxed text-sub">{copy.detail}</p>
               {copy.why && <WhyNote key={stepIndex} text={copy.why} />}
+              {showHint && covered && (
+                <p role="status" className="mt-2 text-[12px] leading-snug text-warning-c">
+                  The part this hint points at is behind this card. Collapse the card (the button at its top right) or drag the canvas to bring it into view.
+                </p>
+              )}
               <div className="mt-3 flex items-center gap-2">
                 <button type="button" onClick={goBack} className={narrow ? `${btnQuiet} w-11 px-0` : btnQuiet} aria-keyshortcuts="Alt+ArrowLeft"
                   aria-label={narrow ? "Back" : undefined} title="Previous step (Alt + Left)">

@@ -103,7 +103,7 @@ export default function ButtonBounce() {
         aria-label={`Button contacts over ${T_END} ms with ${PRESSES.length} real presses and their bounce. The program counts ${counts.length} presses and the LED ends ${lampOn ? "on" : "off"}.`}>
         <g fontSize="11" fill="currentColor">
           {mode === "lockout" && counts.map((c) => (
-            <rect key={`w${c}`} x={x(c)} y={yHi - 8} width={Math.max(1, x(Math.min(c + wait, T_END)) - x(c))} height={yLo - yHi + 16} fill="var(--k-primary)" opacity="0.12" />
+            <rect key={`w${c}`} x={x(c)} y={yHi - 8} width={Math.max(1, x(Math.min(c + wait, T_END)) - x(c))} height={yLo - yHi + 16} fill="var(--k-primary-text)" opacity="0.12" />
           ))}
           {[0, 100, 200, 300, 400].map((t) => (
             <g key={t}>
@@ -118,11 +118,11 @@ export default function ButtonBounce() {
           {counts.map((c, k) => (
             <g key={`c${c}`}>
               <line x1={x(c)} x2={x(c)} y1={yLo + 2} y2={yLo + 14} stroke="var(--k-error)" strokeWidth="2" />
-              {(k === 0 || c - counts[k - 1] > 8) && <text x={x(c)} y={yLo + 26} textAnchor="middle" fill="var(--k-error)">{k + 1}</text>}
+              {(k === 0 || c - counts[k - 1] > 8) && <text x={x(c)} y={yLo + 26} textAnchor="middle" fill="var(--k-error-text)">{k + 1}</text>}
             </g>
           ))}
         </g>
-        <polyline fill="none" stroke="var(--k-primary)" strokeWidth="1.5" points={trace(contactPts)} />
+        <polyline fill="none" stroke="var(--k-primary-text)" strokeWidth="1.5" points={trace(contactPts)} />
         <polyline fill="none" stroke="var(--k-warning)" strokeWidth="2" points={trace(ledPts)} />
       </svg>
       <svg viewBox={`0 0 ${W} 74`} className="w-full text-sub" role="img"
@@ -139,7 +139,7 @@ export default function ButtonBounce() {
             <line key={`z${c}`} x1={zx(c)} x2={zx(c)} y1={48} y2={58} stroke="var(--k-error)" strokeWidth="2" />
           ))}
         </g>
-        <polyline fill="none" stroke="var(--k-primary)" strokeWidth="1.5"
+        <polyline fill="none" stroke="var(--k-primary-text)" strokeWidth="1.5"
           points={[...contactPts.filter(([t]) => t <= Z1), [Z1, levelAt(edges, Z1) ? yHi : yLo] as [number, number]]
             .map(([t, y]) => `${zx(Math.max(t, Z0)).toFixed(1)},${16 + (y - yHi) * 0.8}`).join(" ")} />
       </svg>

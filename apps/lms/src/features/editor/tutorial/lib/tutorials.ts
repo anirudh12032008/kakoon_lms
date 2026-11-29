@@ -76,7 +76,14 @@ function blockDefaults(boardId: BoardId): Record<string, Record<string, unknown>
     if_else:             { left: "", op: "==", right: 0 },
     map_range:           { value: "", fromMin: 0, fromMax: 4095, toMin: 0, toMax: 180, varName: "mapped_value" },
     servo_motor:         { servoPort: "S1", angle: 90 },
-    dc_motor_single:     { in1: 13, in2: 14, enPin: 12, speed: 80, direction: "Forward", driver: "L298N" },
+    // What a fresh block shows (DCMotorNodes.tsx), so guided mode asks for every changed motor setting.
+    dc_motor_single:     { motorPort: "L1", speed: 50, speedVar: "", direction: "Forward" },
+    multi_motor_controller: {
+      syncMode: false, pairMode: false,
+      l1speed: 50, l1dir: "Forward", l1speedVar: "", l2speed: 50, l2dir: "Forward", l2speedVar: "",
+      r1speed: 50, r1dir: "Forward", r1speedVar: "", r2speed: 50, r2dir: "Forward", r2speedVar: "",
+      leftSpeed: 50, rightSpeed: 50, leftDir: "Forward", rightDir: "Forward", leftSpeedVar: "", rightSpeedVar: "",
+    },
     oled_display:        { mode: "text", line1: "", line2: "", driver: false },
     lcd_16x2:            { address: "0x27", line1: "Hello", line2: "World", backlight: true },
     ble_mode:            { deviceName: "ESP32-BLE", rawVarName: "ble_data", enableCmdMap: true, enableTx: false, txVarName: "ble_tx" },
@@ -84,6 +91,13 @@ function blockDefaults(boardId: BoardId): Record<string, Record<string, unknown>
 }
 
 const FIELD_LABELS: Record<string, string> = {
+  speedVar:     "Speed Variable",
+  syncMode:     "Sync all",
+  pairMode:     "View L/R",
+  l1speed:      "L1 Speed", l1dir: "L1 Direction", l1speedVar: "Speed Variable",
+  leftSpeed:    "Left Speed", rightSpeed: "Right Speed",
+  leftDir:      "Left Direction", rightDir: "Right Direction",
+  leftSpeedVar: "Left Speed Variable", rightSpeedVar: "Right Speed Variable",
   port:         "Port",
   pin:          "Pin Number",
   varName:      "Variable Name",
@@ -152,51 +166,107 @@ export function makeTutorial(
   };
 }
 
+// ─── Kokoon robot projects ───────────────────────────────────────────────────
+// Layout: every block on its own row, top to bottom in the order the program
+// runs; If/Else and command branches step one column right. Motor and servo
+// blocks are tall and take two rows. Setup blocks sit above the Forever Loop
+// and everything else below it, because the generators order roots by y.
+const at = (col: number, row: number) => ({ x: 100 + col * 300, y: 100 + row * 190 });
+
+// Buttons: Sensor Port 1 is GPIO 4 / 5, Sensor Port 2 is GPIO 1 / 2 (the generator reads `pin`).
+const button = (id: string, row: number, n: 0 | 1 | 2 | 3, varName: string): Node =>
+  ({ id, type: "push_button", position: at(1, row), data: { port: n < 2 ? "1" : "2", pin: [4, 5, 1, 2][n], varName } });
+const pressed = (id: string, col: number, row: number, left: string): Node =>
+  ({ id, type: "if_else", position: at(col, row), data: { left, op: "==", right: 1 } });
+const setVar = (id: string, col: number, row: number, name: string, value: number | string): Node =>
+  ({ id, type: "variable", position: at(col, row), data: { name, value } });
+
 // ─── RC Car ───────────────────────────────────────────────────────────────────
+// Hold forward: L1 and R1 forward. Hold backward: both reverse. Neither: brake.
+// Speed is 70, not 80: the guided steps only ask for values that differ from the
+// blockDefaults() table above, which lists 80, while a fresh block really starts at 50.
+const wheel = (id: string, col: number, row: number, motorPort: "L1" | "R1", direction: string): Node =>
+  ({ id, type: "dc_motor_single", position: at(col, row), data: direction === "Brake" ? { motorPort, direction } : { motorPort, speed: 70, direction } });
+
 const rcCarNodes: Node[] = [
-  { id: "car_n1", type: "forever_loop", position: { x: 100, y: 100 }, data: {} },
-  { id: "car_n2", type: "push_button",  position: { x: 360, y: 150  }, data: { port: "1", pin: 1, varName: "fwd_btn" } },
-  { id: "car_n3", type: "push_button",  position: { x: 360, y: 230 }, data: { port: "1", pin: 2, varName: "bwd_btn" } },
-  { id: "car_n4", type: "dc_motor_single", position: { x: 360, y: 380 }, data: { in1: 13, in2: 14, enPin: 12, speed: 80, direction: "Forward", driver: "L298N" } },
-  { id: "car_n5", type: "dc_motor_single", position: { x: 360, y: 540 }, data: { in1: 15, in2: 16, enPin: 17, speed: 80, direction: "Forward", driver: "L298N" } },
-  { id: "car_n6", type: "sleep",          position: { x: 360, y: 700 }, data: { seconds: 0.05 } },
+  { id: "car_n1", type: "forever_loop", position: at(0, 0), data: {} },
+  button("car_n2", 1, 0, "fwd_btn"),
+  button("car_n3", 2, 1, "bwd_btn"),
+  pressed("car_n7", 1, 3, "fwd_btn"),
+  wheel("car_n4", 2, 4, "L1", "Forward"),
+  wheel("car_n5", 2, 6, "R1", "Forward"),
+  pressed("car_n8", 2, 8, "bwd_btn"),
+  wheel("car_n9", 3, 9, "L1", "Reverse"),
+  wheel("car_n10", 3, 11, "R1", "Reverse"),
+  wheel("car_n11", 3, 13, "L1", "Brake"),
+  wheel("car_n12", 3, 15, "R1", "Brake"),
+  { id: "car_n6", type: "sleep", position: at(1, 17), data: { seconds: 0.05 } },
 ];
 
 const rcCarEdges: Edge[] = [
   { id: "car_e1", source: "car_n1", target: "car_n2", sourceHandle: "body" },
   { id: "car_e2", source: "car_n2", target: "car_n3" },
-  { id: "car_e3", source: "car_n3", target: "car_n4" },
-  { id: "car_e4", source: "car_n4", target: "car_n5" },
-  { id: "car_e5", source: "car_n5", target: "car_n6" },
+  { id: "car_e3", source: "car_n3", target: "car_n7" },
+  { id: "car_e4", source: "car_n7", target: "car_n4", sourceHandle: "true" },
+  { id: "car_e5", source: "car_n4", target: "car_n5" },
+  { id: "car_e6", source: "car_n7", target: "car_n8", sourceHandle: "false" },
+  { id: "car_e7", source: "car_n8", target: "car_n9", sourceHandle: "true" },
+  { id: "car_e8", source: "car_n9", target: "car_n10" },
+  { id: "car_e9", source: "car_n8", target: "car_n11", sourceHandle: "false" },
+  { id: "car_e10", source: "car_n11", target: "car_n12" },
+  { id: "car_e11", source: "car_n7", target: "car_n6" },
 ];
 
 // ─── Tank ─────────────────────────────────────────────────────────────────────
+// turbo held: speed 100, else 60. left only: pivot left. right only: pivot right.
+// Both: straight ahead. Neither: brake.
+const treads = (id: string, row: number, leftDir: string, rightDir: string): Node => ({
+  id, type: "multi_motor_controller", position: at(3, row),
+  data: { pairMode: true, leftSpeed: 60, leftSpeedVar: "speed", leftDir, rightSpeed: 60, rightSpeedVar: "speed", rightDir },
+});
+
 const tankNodes: Node[] = [
-  { id: "tank_n1", type: "forever_loop", position: { x: 100, y: 100 }, data: {} },
-  { id: "tank_n2", type: "push_button",  position: { x: 360, y: 150  }, data: { port: "1", pin: 1, varName: "left_btn" } },
-  { id: "tank_n3", type: "push_button",  position: { x: 360, y: 230 }, data: { port: "1", pin: 2, varName: "right_btn" } },
-  { id: "tank_n4", type: "push_button",  position: { x: 360, y: 380 }, data: { port: "1", pin: 3, varName: "turbo_btn" } },
-  {
-    id: "tank_n5", type: "multi_motor_controller", position: { x: 360, y: 530 },
-    data: { driver: "L298N", syncMode: false, m1speed: 80, m1dir: "Forward", m2speed: 80, m2dir: "Reverse", m3speed: 0, m3dir: "Brake", m4speed: 0, m4dir: "Brake" },
-  },
-  { id: "tank_n6", type: "sleep", position: { x: 360, y: 760 }, data: { seconds: 0.05 } },
+  { id: "tank_n1", type: "forever_loop", position: at(0, 0), data: {} },
+  button("tank_n2", 1, 0, "left_btn"),
+  button("tank_n3", 2, 1, "right_btn"),
+  button("tank_n4", 3, 2, "turbo_btn"),
+  pressed("tank_n7", 1, 4, "turbo_btn"),
+  setVar("tank_n8", 2, 5, "speed", 100),
+  setVar("tank_n9", 2, 6, "speed", 60),
+  pressed("tank_n10", 1, 7, "left_btn"),
+  pressed("tank_n11", 2, 8, "right_btn"),
+  treads("tank_n12", 9, "Forward", "Forward"),
+  treads("tank_n5", 11, "Reverse", "Forward"),
+  pressed("tank_n13", 2, 13, "right_btn"),
+  treads("tank_n14", 14, "Forward", "Reverse"),
+  { id: "tank_n15", type: "multi_motor_controller", position: at(3, 16), data: { syncMode: true, l1speed: 0, l1dir: "Brake" } },
+  { id: "tank_n6", type: "sleep", position: at(1, 18), data: { seconds: 0.05 } },
 ];
 
 const tankEdges: Edge[] = [
   { id: "tank_e1", source: "tank_n1", target: "tank_n2", sourceHandle: "body" },
   { id: "tank_e2", source: "tank_n2", target: "tank_n3" },
   { id: "tank_e3", source: "tank_n3", target: "tank_n4" },
-  { id: "tank_e4", source: "tank_n4", target: "tank_n5" },
-  { id: "tank_e5", source: "tank_n5", target: "tank_n6" },
+  { id: "tank_e4", source: "tank_n4", target: "tank_n7" },
+  { id: "tank_e5", source: "tank_n7", target: "tank_n8", sourceHandle: "true" },
+  { id: "tank_e6", source: "tank_n7", target: "tank_n9", sourceHandle: "false" },
+  { id: "tank_e7", source: "tank_n7", target: "tank_n10" },
+  { id: "tank_e8", source: "tank_n10", target: "tank_n11", sourceHandle: "true" },
+  { id: "tank_e9", source: "tank_n11", target: "tank_n12", sourceHandle: "true" },
+  { id: "tank_e10", source: "tank_n11", target: "tank_n5", sourceHandle: "false" },
+  { id: "tank_e11", source: "tank_n10", target: "tank_n13", sourceHandle: "false" },
+  { id: "tank_e12", source: "tank_n13", target: "tank_n14", sourceHandle: "true" },
+  { id: "tank_e13", source: "tank_n13", target: "tank_n15", sourceHandle: "false" },
+  { id: "tank_e14", source: "tank_n10", target: "tank_n6" },
 ];
 
 // ─── BT Forklift ──────────────────────────────────────────────────────────────
+// `speed` starts at 80 (set once, above the loop) and every drive block reads it.
 // BLE command map:
-//  cmd_0 "F" → Forward  (all 4 motors fwd 80% for 0.75 s then brake)
-//  cmd_1 "B" → Backward (all 4 motors rev 80% for 0.75 s then brake)
-//  cmd_2 "R" → Right    (left fwd + right rev 70% for 0.5 s, then brake)
-//  cmd_3 "L" → Left     (left rev + right fwd 70% for 0.5 s, then brake)
+//  cmd_0 "F" → Forward  (all 4 motors fwd at speed for 0.75 s then brake)
+//  cmd_1 "B" → Backward (all 4 motors rev at speed for 0.75 s then brake)
+//  cmd_2 "R" → Right    (left fwd + right rev at speed for 0.5 s, then brake)
+//  cmd_3 "L" → Left     (left rev + right fwd at speed for 0.5 s, then brake)
 //  cmd_4 "+" → Speed up (variable speed = 100)
 //  cmd_5 "-" → Speed down (variable speed = 40)
 //  cmd_6 "N" → NeoPixel LED strip (8 LEDs, cyan)
@@ -217,49 +287,48 @@ const BT_CMD_MAP = [
   { trigger: "D", varName: "", value: "" },
 ];
 
+// The BLE block is wide, so its command chains sit a little further right than one column.
+const FK = 2.3;
+const fkMotors = (id: string, row: number, data: Record<string, unknown>): Node =>
+  ({ id, type: "multi_motor_controller", position: at(FK, row), data });
+const fkDrive = (id: string, row: number, l1dir: string) =>
+  fkMotors(id, row, { syncMode: true, l1speed: 80, l1speedVar: "speed", l1dir });
+const fkTurn = (id: string, row: number, leftDir: string, rightDir: string) =>
+  fkMotors(id, row, { pairMode: true, leftSpeed: 80, leftSpeedVar: "speed", leftDir, rightSpeed: 80, rightSpeedVar: "speed", rightDir });
+const fkBrake = (id: string, row: number) => fkMotors(id, row, { syncMode: true, l1speed: 0, l1dir: "Brake" });
+const fkSleep = (id: string, row: number, seconds: number): Node =>
+  ({ id, type: "sleep", position: at(FK, row), data: { seconds } });
+
 const forkliftNodes: Node[] = [
-  // ── Entry ──────────────────────────────────────────────────────────────────
-  { id: "fk_n1",  type: "forever_loop", position: { x: 60,   y: 0    }, data: {} },
-  { id: "fk_n2",  type: "ble_mode",     position: { x: 340,  y: 0    }, data: {
+  // ── Setup + entry ──────────────────────────────────────────────────────────
+  setVar("fk_n0", 0, 0, "speed", 80),
+  { id: "fk_n1",  type: "forever_loop", position: at(0, 1), data: {} },
+  { id: "fk_n2",  type: "ble_mode",     position: at(1, 2), data: {
     deviceName: "Forklift", rawVarName: "cmd", enableCmdMap: true,
     cmdMap: BT_CMD_MAP, enableTx: false, txVarName: "ble_tx",
   }},
 
-  // ── Forward: 'F' - all 4 motors fwd 80%, sleep 0.75 s, then brake ────────
-  { id: "fk_n3",  type: "multi_motor_controller", position: { x: 700,  y: 140  }, data: { syncMode: true, l1speed: 80, l1dir: "Forward" } },
-  { id: "fk_n4",  type: "sleep",                  position: { x: 980,  y: 140  }, data: { seconds: 0.75 } },
-  { id: "fk_n5",  type: "multi_motor_controller", position: { x: 1260, y: 140  }, data: { syncMode: true, l1speed: 0, l1dir: "Brake" } },
+  // ── 'F' / 'B': all 4 motors at speed, sleep 0.75 s, then brake ─────────────
+  fkDrive("fk_n3", 3, "Forward"), fkSleep("fk_n4", 5, 0.75), fkBrake("fk_n5", 6),
+  fkDrive("fk_n6", 8, "Reverse"), fkSleep("fk_n7", 10, 0.75), fkBrake("fk_n8", 11),
 
-  // ── Backward: 'B' - all 4 motors rev 80%, sleep 0.75 s, then brake ───────
-  { id: "fk_n6",  type: "multi_motor_controller", position: { x: 700,  y: 340  }, data: { syncMode: true, l1speed: 80, l1dir: "Reverse" } },
-  { id: "fk_n7",  type: "sleep",                  position: { x: 980,  y: 340  }, data: { seconds: 0.75 } },
-  { id: "fk_n8",  type: "multi_motor_controller", position: { x: 1260, y: 340  }, data: { syncMode: true, l1speed: 0, l1dir: "Brake" } },
-
-  // ── Right turn: 'R' - left fwd + right rev 70%, sleep 0.5 s, then brake ──
-  { id: "fk_n9",  type: "multi_motor_controller", position: { x: 700,  y: 540  }, data: { pairMode: true, leftSpeed: 70, leftDir: "Forward", rightSpeed: 70, rightDir: "Reverse" } },
-  { id: "fk_n10", type: "sleep",                  position: { x: 980,  y: 540  }, data: { seconds: 0.5 } },
-  { id: "fk_n9b", type: "multi_motor_controller", position: { x: 1260, y: 540  }, data: { syncMode: true, l1speed: 0, l1dir: "Brake" } },
-
-  // ── Left turn: 'L' - left rev + right fwd 70%, sleep 0.5 s, then brake ───
-  { id: "fk_n11",  type: "multi_motor_controller", position: { x: 700,  y: 720  }, data: { pairMode: true, leftSpeed: 70, leftDir: "Reverse", rightSpeed: 70, rightDir: "Forward" } },
-  { id: "fk_n12",  type: "sleep",                  position: { x: 980,  y: 720  }, data: { seconds: 0.5 } },
-  { id: "fk_n12b", type: "multi_motor_controller", position: { x: 1260, y: 720  }, data: { syncMode: true, l1speed: 0, l1dir: "Brake" } },
+  // ── 'R' / 'L': spin on the spot at speed, sleep 0.5 s, then brake ──────────
+  fkTurn("fk_n9", 13, "Forward", "Reverse"), fkSleep("fk_n10", 15, 0.5), fkBrake("fk_n9b", 16),
+  fkTurn("fk_n11", 18, "Reverse", "Forward"), fkSleep("fk_n12", 20, 0.5), fkBrake("fk_n12b", 21),
 
   // ── Speed control: '+' / '-' ──────────────────────────────────────────────
-  { id: "fk_n13", type: "variable",               position: { x: 700, y: 920  }, data: { name: "speed", value: 100 } },
-  { id: "fk_n14", type: "variable",               position: { x: 700, y: 1080 }, data: { name: "speed", value: 40  } },
+  setVar("fk_n13", FK, 23, "speed", 100),
+  setVar("fk_n14", FK, 24, "speed", 40),
 
   // ── NeoPixel LED strip: 'N' - 8 LEDs, cyan ───────────────────────────────
-  { id: "fk_n15", type: "neopixel_led",            position: { x: 700, y: 1260 }, data: { numLeds: 8, brightness: 80, color: "#00c8ff" } },
+  { id: "fk_n15", type: "neopixel_led", position: at(FK, 25), data: { numLeds: 8, brightness: 80, color: "#00c8ff" } },
 
   // ── OLED status display: 'O' ──────────────────────────────────────────────
-  { id: "fk_n16", type: "oled_display",            position: { x: 700, y: 1460 }, data: { mode: "text", line1: "Forklift OK", line2: "BT Ready", driver: false } },
+  { id: "fk_n16", type: "oled_display", position: at(FK, 27), data: { mode: "text", line1: "Forklift OK", line2: "BT Ready", driver: false } },
 
-  // ── Fork servo up: 'U' - S1 (pin 21) to 0° ───────────────────────────────
-  { id: "fk_n17", type: "servo_motor",             position: { x: 700, y: 1660 }, data: { servoPort: "S1", angle: 0  } },
-
-  // ── Fork servo down: 'D' - S1 (pin 21) to 90° ────────────────────────────
-  { id: "fk_n18", type: "servo_motor",             position: { x: 700, y: 1840 }, data: { servoPort: "S1", angle: 90 } },
+  // ── Fork servo: 'U' - S1 to 0°, 'D' - S1 to 90° ──────────────────────────
+  { id: "fk_n17", type: "servo_motor", position: at(FK, 29), data: { servoPort: "S1", angle: 0  } },
+  { id: "fk_n18", type: "servo_motor", position: at(FK, 31), data: { servoPort: "S1", angle: 90 } },
 ];
 
 const forkliftEdges: Edge[] = [
@@ -301,25 +370,45 @@ const forkliftEdges: Edge[] = [
 ];
 
 // ─── Turret ───────────────────────────────────────────────────────────────────
+// pan and tilt start at 90 (set once, above the loop). Each button steps its
+// angle by 5 per pass, held inside 0 to 180. Pan servo on S1, tilt servo on S2.
 const turretNodes: Node[] = [
-  { id: "tur_n1", type: "forever_loop", position: { x: 100, y: 100 }, data: {} },
-  { id: "tur_n2", type: "push_button",  position: { x: 360, y: 150  }, data: { port: "1", pin: 1, varName: "pan_left" } },
-  { id: "tur_n3", type: "push_button",  position: { x: 360, y: 230 }, data: { port: "1", pin: 2, varName: "pan_right" } },
-  { id: "tur_n4", type: "servo_motor",  position: { x: 360, y: 380 }, data: { pin: 4, angle: 90 } },
-  { id: "tur_n5", type: "push_button",  position: { x: 360, y: 530 }, data: { port: "1", pin: 3, varName: "tilt_up" } },
-  { id: "tur_n6", type: "push_button",  position: { x: 360, y: 680 }, data: { port: "1", pin: 4, varName: "tilt_down" } },
-  { id: "tur_n7", type: "servo_motor",  position: { x: 360, y: 830 }, data: { pin: 5, angle: 45 } },
-  { id: "tur_n8", type: "sleep",        position: { x: 360, y: 980 }, data: { seconds: 0.05 } },
+  setVar("tur_n9", 0, 0, "pan", 90),
+  setVar("tur_n10", 0, 1, "tilt", 90),
+  { id: "tur_n1", type: "forever_loop", position: at(0, 2), data: {} },
+  button("tur_n2", 3, 0, "pan_left"),
+  button("tur_n3", 4, 1, "pan_right"),
+  button("tur_n5", 5, 2, "tilt_up"),
+  button("tur_n6", 6, 3, "tilt_down"),
+  pressed("tur_n11", 1, 7, "pan_left"),
+  setVar("tur_n12", 2, 8, "pan", "max(0, pan - 5)"),
+  pressed("tur_n13", 1, 9, "pan_right"),
+  setVar("tur_n14", 2, 10, "pan", "min(180, pan + 5)"),
+  { id: "tur_n4", type: "servo_motor", position: at(1, 11), data: { servoPort: "S1", angle: "pan" } },
+  pressed("tur_n15", 1, 13, "tilt_up"),
+  setVar("tur_n16", 2, 14, "tilt", "min(180, tilt + 5)"),
+  pressed("tur_n17", 1, 15, "tilt_down"),
+  setVar("tur_n18", 2, 16, "tilt", "max(0, tilt - 5)"),
+  { id: "tur_n7", type: "servo_motor", position: at(1, 17), data: { servoPort: "S2", angle: "tilt" } },
+  { id: "tur_n8", type: "sleep", position: at(1, 19), data: { seconds: 0.05 } },
 ];
 
 const turretEdges: Edge[] = [
   { id: "tur_e1", source: "tur_n1", target: "tur_n2", sourceHandle: "body" },
   { id: "tur_e2", source: "tur_n2", target: "tur_n3" },
-  { id: "tur_e3", source: "tur_n3", target: "tur_n4" },
-  { id: "tur_e4", source: "tur_n4", target: "tur_n5" },
-  { id: "tur_e5", source: "tur_n5", target: "tur_n6" },
-  { id: "tur_e6", source: "tur_n6", target: "tur_n7" },
-  { id: "tur_e7", source: "tur_n7", target: "tur_n8" },
+  { id: "tur_e3", source: "tur_n3", target: "tur_n5" },
+  { id: "tur_e4", source: "tur_n5", target: "tur_n6" },
+  { id: "tur_e5", source: "tur_n6", target: "tur_n11" },
+  { id: "tur_e6", source: "tur_n11", target: "tur_n12", sourceHandle: "true" },
+  { id: "tur_e7", source: "tur_n11", target: "tur_n13" },
+  { id: "tur_e8", source: "tur_n13", target: "tur_n14", sourceHandle: "true" },
+  { id: "tur_e9", source: "tur_n13", target: "tur_n4" },
+  { id: "tur_e10", source: "tur_n4", target: "tur_n15" },
+  { id: "tur_e11", source: "tur_n15", target: "tur_n16", sourceHandle: "true" },
+  { id: "tur_e12", source: "tur_n15", target: "tur_n17" },
+  { id: "tur_e13", source: "tur_n17", target: "tur_n18", sourceHandle: "true" },
+  { id: "tur_e14", source: "tur_n17", target: "tur_n7" },
+  { id: "tur_e15", source: "tur_n7", target: "tur_n8" },
 ];
 
 /** Guided steps for a flow. `boardId` picks the block defaults the flow is compared against. */
@@ -441,41 +530,40 @@ export function generateStepsFromFlow(nodes: Node[], edges: Edge[], boardId: Boa
 }
 
 // ─── Built-in examples for the Kokoon board (the original default set) ───────
-// Kept as-is so switching the board back to Kokoon restores them.
 export const KOKOON_TUTORIALS: Tutorial[] = [
   makeTutorial(
     "builtin_rc_car",
     "RC Car Control",
-    "Build a two-motor RC car that reads forward and backward push buttons to drive a left and right wheel motor using an L298N driver.",
+    "Build a two-motor RC car on the board's own motor driver. Hold the forward button and both wheels (motor ports L1 and R1) drive forward, hold the backward button and both reverse, let go and the car brakes.",
     "Easy",
-    ["push_button", "dc_motor_single", "forever_loop"],
+    ["push_button", "if_else", "dc_motor_single", "forever_loop"],
     rcCarNodes,
     rcCarEdges
   ),
   makeTutorial(
     "builtin_tank",
     "Tank / Tracked Robot",
-    "Control a tank-style robot with independent left and right tread motors. Use push buttons to steer - hold left to pivot left, hold right to pivot right.",
+    "Control a tank-style robot with independent left and right tread motors. Hold left to pivot left, hold right to pivot right, hold both to drive straight ahead, and let go to brake. A third button is turbo: it lifts the speed from 60 % to 100 % while held.",
     "Medium",
-    ["push_button", "multi_motor_controller", "forever_loop"],
+    ["push_button", "if_else", "variable", "multi_motor_controller", "forever_loop"],
     tankNodes,
     tankEdges
   ),
   makeTutorial(
     "builtin_forklift",
     "BT Forklift",
-    "Control a Bluetooth forklift from your phone. Send commands to drive forward/backward (0.75 s bursts), turn, adjust speed, control 8 NeoPixel LEDs, update an OLED display, and raise or lower the servo fork arm.",
+    "Control a Bluetooth forklift from your phone. Send commands to drive forward/backward (0.75 s bursts), turn, switch the drive speed between fast (100 %) and slow (40 %), control 8 NeoPixel LEDs, update an OLED display, and raise or lower the servo fork arm.",
     "Hard",
-    ["ble_mode", "multi_motor_controller", "servo_motor", "neopixel_led", "oled_display", "forever_loop"],
+    ["ble_mode", "variable", "multi_motor_controller", "servo_motor", "neopixel_led", "oled_display", "forever_loop"],
     forkliftNodes,
     forkliftEdges
   ),
   makeTutorial(
     "builtin_turret",
     "Pan-Tilt Turret",
-    "Control a two-axis camera or sensor turret. Four push buttons let you pan left/right and tilt up/down using two servo motors.",
-    "Easy",
-    ["push_button", "servo_motor", "forever_loop"],
+    "Control a two-axis camera or sensor turret. Four push buttons pan left/right and tilt up/down: while a button is held, its servo (pan on S1, tilt on S2) moves 5 degrees per step, and the angles stay between 0 and 180.",
+    "Medium",
+    ["push_button", "if_else", "variable", "servo_motor", "forever_loop"],
     turretNodes,
     turretEdges
   ),

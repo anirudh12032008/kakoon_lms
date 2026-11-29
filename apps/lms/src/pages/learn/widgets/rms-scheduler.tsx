@@ -81,7 +81,7 @@ export default function RmsScheduler() {
   const W = 560, L = 72, R = 10, rowH = 30, top = 8, H = top + prio.length * rowH + 26;
   const fx = (v: number) => L + (v / win) * (W - L - R);
   const tickStep = [1, 2, 5, 10, 20, 25, 50].find((s) => win / s <= 10) ?? 50;
-  const colour = ["var(--k-primary)", "var(--k-success)", "var(--k-warning)", "var(--k-error)"];
+  const colour = ["var(--k-primary-text)", "var(--k-success)", "var(--k-warning)", "var(--k-error)"];
 
   const inputCls = "min-h-9 w-full rounded-md border border-subtle bg-raised px-2 font-mono text-[13px] text-body";
 

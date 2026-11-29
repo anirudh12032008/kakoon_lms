@@ -72,7 +72,7 @@ export function Readouts({ items }: { items: { label: string; value: string; ton
 
 export interface Series { label: string; points: [number, number][]; dashed?: boolean; color?: string }
 
-const PALETTE = ["var(--k-primary)", "var(--k-error)", "var(--k-success)", "var(--k-warning)"];
+const PALETTE = ["var(--k-primary-text)", "var(--k-error)", "var(--k-success)", "var(--k-warning)"];
 
 /**
  * Line plot in SVG. Axes are linear unless `logX` is set (for Bode plots).

@@ -91,7 +91,7 @@ export default function PinholeCamera() {
         <svg viewBox={`${-Wd * 0.1} ${-Ht * 0.1} ${Wd * 1.2} ${Ht * 1.2}`} className="w-full text-sub" role="img"
           aria-label={`Image plane ${Wd} by ${Ht} pixels with a grid showing ${kind} distortion; the point projects to pixel ${p.u.toFixed(0)}, ${p.v.toFixed(0)}${inside ? "" : ", outside the image"}`}>
           <rect x={0} y={0} width={Wd} height={Ht} fill="none" stroke="currentColor" strokeWidth={sw * 1.5} />
-          {lines.map((pts, i) => <polyline key={i} points={pts} fill="none" stroke="var(--k-primary)" strokeWidth={sw} />)}
+          {lines.map((pts, i) => <polyline key={i} points={pts} fill="none" stroke="var(--k-primary-text)" strokeWidth={sw} />)}
           <line x1={cx - 6 * sw} x2={cx + 6 * sw} y1={cy} y2={cy} stroke="currentColor" strokeWidth={sw} />
           <line x1={cx} x2={cx} y1={cy - 6 * sw} y2={cy + 6 * sw} stroke="currentColor" strokeWidth={sw} />
           <circle cx={p.u0} cy={p.v0} r={5 * sw} fill="none" stroke="currentColor" strokeWidth={sw * 1.5} />

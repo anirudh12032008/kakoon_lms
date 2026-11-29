@@ -62,7 +62,7 @@ export default function DiffDrive() {
               <line x1={0} x2={400} y1={py(g + 1)} y2={py(g + 1)} />
             </g>
           ))}
-          <polyline points={path} fill="none" stroke="var(--k-primary)" strokeWidth={2} strokeDasharray="6 4" />
+          <polyline points={path} fill="none" stroke="var(--k-primary-text)" strokeWidth={2} strokeDasharray="6 4" />
           {icr && (
             <g>
               <line x1={px(p.x)} y1={py(p.y)} x2={px(icr.x)} y2={py(icr.y)} stroke="currentColor" strokeDasharray="3 3" />
@@ -71,7 +71,7 @@ export default function DiffDrive() {
             </g>
           )}
           <g transform={`translate(${px(p.x)} ${py(p.y)}) rotate(${deg})`}>
-            <rect x={-hw} y={-hw * 0.9} width={2 * hw} height={hw * 1.8} rx={3} fill="var(--k-primary)" fillOpacity={0.2} stroke="var(--k-primary)" />
+            <rect x={-hw} y={-hw * 0.9} width={2 * hw} height={hw * 1.8} rx={3} fill="var(--k-primary-text)" fillOpacity={0.2} stroke="var(--k-primary-text)" />
             <rect x={-hw - 3} y={-wpx} width={6} height={2 * wpx} fill="currentColor" />
             <rect x={hw - 3} y={-wpx} width={6} height={2 * wpx} fill="currentColor" />
             <path d={`M 0 ${-hw * 0.9 - 8} l -5 8 h 10 z`} fill="var(--k-success)" />

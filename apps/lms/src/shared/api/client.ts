@@ -74,7 +74,8 @@ api.interceptors.response.use(
     // Surface every failed request as an error popup. The 401 that triggers a
     // successful silent refresh returns above, so it never reaches here.
     // A failed session refresh just means "not signed in": no popup for that.
-    if (!url.includes("/auth/refresh")) reportError({ message: apiErrorMessage(error), code: apiErrorCode(error) });
+    // Lesson progress is a background sync with its own inline states: stay quiet.
+    if (!url.includes("/auth/refresh") && !url.startsWith("/progress/")) reportError({ message: apiErrorMessage(error), code: apiErrorCode(error) });
     return Promise.reject(error);
   }
 );

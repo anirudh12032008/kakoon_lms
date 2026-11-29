@@ -82,8 +82,8 @@ function BlockOutline({ nodeId, reduced }: { nodeId: string | null; reduced: boo
         display: "none",
         left: 0,
         top: 0,
-        borderColor: "var(--k-primary)",
-        boxShadow: "0 0 0 4px color-mix(in srgb, var(--k-primary) 22%, transparent), 0 0 18px color-mix(in srgb, var(--k-primary) 35%, transparent)",
+        borderColor: "var(--k-focus)",
+        boxShadow: "0 0 0 4px color-mix(in srgb, var(--k-focus) 22%, transparent), 0 0 18px color-mix(in srgb, var(--k-focus) 35%, transparent)",
       }}
       className={`pointer-events-none fixed z-30 rounded-xl border-2 ${reduced ? "" : "animate-[pulse_2.4s_ease-in-out_infinite]"}`}
     />
@@ -335,7 +335,7 @@ export function ExplorePanel({ tutorial, guide, nodes, edges, onQuit, onSwitchMo
                   <pre ref={codeBox} className="relative max-h-64 overflow-auto rounded-md border border-subtle bg-raised py-1.5 font-mono text-[11px] leading-relaxed text-body">
                     {code.lines.map((l, i) => (
                       <div key={i} data-line={i} className={`px-2 ${highlighted.has(i) ? "bg-primary-tint" : ""}`}
-                        style={highlighted.has(i) ? { boxShadow: "inset 3px 0 0 var(--k-primary)" } : undefined}>
+                        style={highlighted.has(i) ? { boxShadow: "inset 3px 0 0 var(--k-focus)" } : undefined}>
                         {l || " "}
                       </div>
                     ))}

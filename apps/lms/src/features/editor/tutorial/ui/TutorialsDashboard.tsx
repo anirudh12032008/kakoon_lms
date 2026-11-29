@@ -341,7 +341,7 @@ function StartModal({ tutorial, completed, resumeMode, onResume, onClose, onPick
             return (
               <li key={mode}>
                 <button type="button" onClick={() => onPick(mode)} {...(!resumeMode && i === 0 ? { "data-autofocus": true } : {})}
-                  className="flex min-h-[56px] w-full items-center gap-3 rounded-md border border-subtle bg-raised px-3 py-2.5 text-left transition-colors hover:border-[var(--k-primary)] hover:bg-primary-tint focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--k-focus)]">
+                  className="flex min-h-[56px] w-full items-center gap-3 rounded-md border border-subtle bg-raised px-3 py-2.5 text-left transition-colors hover:border-[var(--k-focus)] hover:bg-primary-tint focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--k-focus)]">
                   <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-primary-tint text-primary-c">
                     <Icon className="h-4 w-4" aria-hidden="true" />
                   </span>

@@ -116,11 +116,24 @@ function pinFieldsOf(type: string, boardId: BoardId): string[] {
 
 const FIELD_NAMES: Record<string, string> = {
   pin: "pin", trigPin: "Trig pin", echoPin: "Echo pin", ssPin: "SS pin", rstPin: "RST pin", servoPort: "servo port",
-  varName: "variable name", name: "variable name", left: "condition variable", op: "operator", right: "value",
-  seconds: "wait time", sleepMs: "loop delay", sleepEnabled: "loop delay", state: "state", value: "value",
+  varName: "variable name", name: "variable name", left: "left box", op: "operator", right: "right box",
+  seconds: "wait time", sleepMs: "Sleep time", sleepEnabled: "Sleep switch", state: "State", value: "value",
   angle: "angle", line1: "line 1", line2: "line 2", text: "text", sendToViz: "Send to Viz",
 };
 const fieldName = (f: string) => FIELD_NAMES[f] ?? f;
+/** "an LED", "an If-Else", "a Relay": initials that are said with a vowel sound count. */
+const an = (title: string) => `${/^[aeiou]/i.test(title) || /^[FHLMNRSX][A-Z0-9]/.test(title) ? "an" : "a"} ${title}`;
+
+/** Where a setting lives on the block, in the words printed on the block itself. */
+function howTo(type: string, field: string, t: unknown, fallback: string): string {
+  if (type === "forever_loop" && field === "sleepEnabled") return "Open Advanced on the Forever Loop and switch Sleep on.";
+  if (type === "forever_loop" && field === "sleepMs") return `Under Advanced on the Forever Loop, set the Sleep time to ${t} ms.`;
+  if (type === "if_else" && field === "left") return `Type ${t} in the left box of the If-Else.`;
+  if (type === "if_else" && field === "op") return `Pick ${t} in the middle of the If-Else.`;
+  if (type === "if_else" && field === "right") return `Type ${t} in the right box of the If-Else.`;
+  if (field === "state") return `One ${blockTitle(type)} needs its State switched ${showValue(field, t, type)}.`;
+  return fallback;
+}
 
 const INEQUALITY = new Set(["<", ">", "<=", ">="]);
 /** Why a threshold moves the way it does, by the variable it compares. */
@@ -173,13 +186,14 @@ export function checkField(type: string, field: string, t: unknown, live: Map<st
   if (!live.has(field)) {
     // lcd lines without placeholders and printed messages are free text.
     if ((field === "line1" || field === "line2") && placeholders(t).length === 0) return { ok: true };
-    return { ok: false, detail: `Set the ${name} to ${showValue(field, t, type)}.` };
+    return { ok: false, detail: howTo(type, field, t, `Set the ${name} to ${showValue(field, t, type)}.`) };
   }
   const v = live.get(field);
 
   const tolerant = (field === "right" && type === "if_else" && INEQUALITY.has(String(targetData.op)) && isNum(t) && Math.abs(Number(t)) > 1)
     || (field === "sleepMs" && type === "forever_loop" && isNum(t));
   if (tolerant) {
+    const name = field === "sleepMs" ? "Sleep time" : "threshold";
     if (!isNum(v)) return { ok: false, detail: `The ${name} should be a number, like ${t}.` };
     const tn = Number(t), vn = Number(v);
     if (tn === vn) return { ok: true };
@@ -204,7 +218,7 @@ export function checkField(type: string, field: string, t: unknown, live: Map<st
     if (isNum(t) && isNum(v) ? Number(t) === Number(v) : shape(t) === shape(v)) return { ok: true };
     return { ok: false, detail: `The ${name} should be ${t} (yours is ${String(v) || "empty"}).` };
   }
-  if (typeof t === "boolean") return toBool(v) === t ? { ok: true } : { ok: false, detail: `Switch the ${name} to ${showValue(field, t, type)}.` };
+  if (typeof t === "boolean") return toBool(v) === t ? { ok: true } : { ok: false, detail: howTo(type, field, t, `Switch the ${name} to ${showValue(field, t, type)}.`) };
   if (isNum(t) && isNum(v) ? Number(t) === Number(v) : String(v).trim() === String(t).trim()) return { ok: true };
   if (field === "op") return { ok: false, detail: `Use the "${t}" operator (yours is "${v}"), so the true branch runs at the right time.` };
   if (PIN_FIELDS.includes(field)) return { ok: false, detail: `This project wires it to ${name} ${t} (yours is ${v}). Pins must match the wiring table.` };
@@ -272,7 +286,7 @@ function containerLabel(owner: Node, handle: string): string {
 
 const where = (handle: string) =>
   handle === "setup" ? "outside the loop" : handle === "body" ? "directly in the loop"
-    : handle === "true" ? "on an If-Else true branch" : handle === "false" ? "on an If-Else false branch" : `on the ${handle} output`;
+    : handle === "true" ? "on the If-Else True output" : handle === "false" ? "on the If-Else False output" : `on the ${handle} output`;
 
 // ─── Check ───────────────────────────────────────────────────────────────────
 
@@ -333,7 +347,7 @@ export function checkChallenge(tutorial: Tutorial, nodes: Node[], edges: Edge[],
     settingsDone.set(n.id, {
       id: `settings:${n.id}`, group: "settings", label: settingsLabel(n, f), done: !!pick,
       ...(pick ? (best?.notes.length ? { detail: best.notes.join(" ") } : {})
-        : { detail: best?.failed ?? `Add a ${blockTitle(n.type)} block first.` }),
+        : { detail: best?.failed ?? `Add ${an(blockTitle(n.type))} block first.` }),
     });
   }
   for (const { n } of configured) reqs.push(settingsDone.get(n.id)!);
@@ -370,7 +384,7 @@ export function checkChallenge(tutorial: Tutorial, nodes: Node[], edges: Edge[],
     }
     const enough = livePinBlocks >= pinBlocks;
     reqs.push({
-      id: "settings:wiring", group: "settings", label: "Every block uses the pins from the wiring table",
+      id: "settings:wiring", group: "settings", label: "Every block uses the pins from the Wiring table above",
       done: enough && !wrong, ...((wrong || !enough) && { detail: wrong ?? "Add all the blocks first, then check their pins." }),
     });
   }
@@ -412,7 +426,7 @@ export function checkChallenge(tutorial: Tutorial, nodes: Node[], edges: Edge[],
       const w = liveWhere.get(elsewhere.id);
       return w ? `"${desc}" is ${where(w)}; it belongs ${here}.` : `"${desc}" is on the canvas but not wired in. Connect it ${here}.`;
     }
-    if (liveAll.some((l) => l.type === t.type)) return `You have a ${blockTitle(t.type)}, but none set as "${desc}" ${here}. Check its settings.`;
+    if (liveAll.some((l) => l.type === t.type)) return `You have ${an(blockTitle(t.type))}, but none set as "${desc}" ${here}. Check its settings.`;
     return `Add "${desc}" ${here}.`;
   };
 
@@ -445,7 +459,7 @@ export function checkChallenge(tutorial: Tutorial, nodes: Node[], edges: Edge[],
           ...(!lOwner ? { detail: owner.node.type === "forever_loop"
             ? "Add a Forever Loop and wire its body output (the right side) to the first block."
             : `Wire the ${blockTitle(owner.node.type)} into the program first.` }
-            : k >= 0 ? { detail: missDetail(b.seq, k, lSeq, b.handle === "body" ? "inside the loop" : `on the ${b.handle} output`) } : {}),
+            : k >= 0 ? { detail: missDetail(b.seq, k, lSeq, b.handle === "body" ? "inside the loop" : b.handle === "true" ? "on the True output" : b.handle === "false" ? "on the False output" : `on the ${b.handle} output`) } : {}),
         });
         for (const s of b.seq) if (s.branches.length) walk(s);
       }

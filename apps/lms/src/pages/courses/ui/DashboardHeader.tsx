@@ -1,7 +1,7 @@
 import { APP_NAME } from "@/shared/config/brand";
 import { useState } from "react";
 import { Link, NavLink, useNavigate } from "react-router-dom";
-import { BookOpen, Cpu, FolderOpen, LogOut } from "lucide-react";
+import { BookOpen, Cpu, FolderOpen, LogOut, Users } from "lucide-react";
 import { useAuth } from "@/shared/auth/AuthContext";
 import { ThemeSwitcher } from "@/shared/theme/ThemeSwitcher";
 import { BrandMark } from "@/shared/ui/BrandMark";
@@ -48,6 +48,17 @@ export function DashboardHeader() {
 
           <div className="ml-auto flex items-center gap-2">
             <PlayerChip onClick={() => setShowAchievements(true)} />
+            {user?.role === "admin" && (
+              <Link
+                to="/learn/class"
+                className="flex min-h-10 min-w-10 items-center justify-center gap-1.5 rounded-md border border-subtle px-2.5 text-sm font-semibold text-sub transition-colors hover:bg-hover hover:text-body"
+                title="Class progress"
+                aria-label="Class progress"
+              >
+                <Users className="h-4 w-4" aria-hidden="true" />
+                <span className="hidden lg:inline">Class</span>
+              </Link>
+            )}
             {user && (
               <div className="hidden items-center gap-2.5 md:flex">
                 <div

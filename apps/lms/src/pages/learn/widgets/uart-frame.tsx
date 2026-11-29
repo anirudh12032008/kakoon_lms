@@ -92,16 +92,16 @@ export default function UartFrame() {
             const x0 = L + i * bw, fieldBit = i > 0 && i <= nBits;
             return (
               <g key={i}>
-                {fieldBit && <rect x={x0} y={30} width={bw} height={60} fill={nm.startsWith("d") ? "var(--k-primary)" : nm === "par" ? "var(--k-warning)" : "var(--k-border)"} opacity={0.12} />}
+                {fieldBit && <rect x={x0} y={30} width={bw} height={60} fill={nm.startsWith("d") ? "var(--k-primary-text)" : nm === "par" ? "var(--k-warning)" : "var(--k-border)"} opacity={0.12} />}
                 <line x1={x0} x2={x0} y1={24} y2={96} stroke="var(--k-border)" strokeDasharray={i === 0 ? undefined : "2 3"} />
                 <text x={x0 + bw / 2} y={18}>{nm}</text>
-                <text x={x0 + bw / 2} y={110} className="font-mono" fill="var(--k-primary)" fontWeight={600}>{levels[i]}</text>
+                <text x={x0 + bw / 2} y={110} className="font-mono" fill="var(--k-primary-text)" fontWeight={600}>{levels[i]}</text>
                 {i >= 1 && i <= nBits + 1 && <text x={x0} y={i % 2 ? 128 : 144} fontSize="11">{fmtT((i - 1) * tBit)}</text>}
               </g>
             );
           })}
         </g>
-        <path d={path} fill="none" stroke="var(--k-primary)" strokeWidth={2.5} strokeLinejoin="round" />
+        <path d={path} fill="none" stroke="var(--k-primary-text)" strokeWidth={2.5} strokeLinejoin="round" />
       </svg>
       <p className="font-mono text-[13px] text-sub">
         Data 0x{sent.toString(16).toUpperCase().padStart(2, "0")} = {sent.toString(2).padStart(dataBits, "0")} binary, sent LSB first as {bits.filter((b) => b.name.startsWith("d")).map((b) => b.level).join(" ")}

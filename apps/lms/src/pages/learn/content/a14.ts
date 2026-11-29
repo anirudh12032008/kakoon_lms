@@ -57,13 +57,13 @@ r_i = distance from joint i to the farthest point of the arm beyond it
 Example: 4-servo arm, r = (0.30, 0.30, 0.18, 0.06) m for joints 1 to 4.
 Want ≤ 5 mm per check with all joints moving equally:
 Δθ ≤ 0.005 / (0.30 + 0.30 + 0.18 + 0.06) = 0.005 / 0.84 = 0.00595 rad ≈ 0.34°`, caption: "A conservative bound: each joint's motion moves the far points of the arm by at most r × Δθ." },
-      { t: "p", text: "So a segment where the largest joint change is 60° needs about 60 / 0.34 ≈ 176 checks. Check: 176 × 0.34° = 59.8°, close to 60°, so round up to 177. MoveIt exposes this as `longest_valid_segment_fraction` in OMPL's configuration, a fraction of the C-space extent, so that one number controls the resolution for every segment. Making it coarser speeds up planning but risks clipping thin objects; making it finer is safe but slow." },
+      { t: "p", text: "So a segment where the largest joint change is 60° needs about 60° / 0.341° ≈ 176 checks. Check: 176 × 0.341° = 60.0°. MoveIt exposes this as `longest_valid_segment_fraction` in OMPL's configuration, a fraction of the C-space extent, so that one number controls the resolution for every segment. Making it coarser speeds up planning but risks clipping thin objects; making it finer is safe but slow." },
       { t: "p", text: "Order of checks matters for speed: test the segment's midpoint first, then the quarter points, and so on (bisection order). A colliding segment is usually caught in the first few checks, and you do not waste time walking from one end." },
 
       { t: "h", text: "Where obstacles come from" },
       { t: "p", text: "Obstacles reach the checker in two ways. **Known geometry**: the table, walls and fixtures you measured, added as primitives in the robot's frame. **Sensed geometry**: a depth camera's point cloud, turned into an occupancy map (MoveIt uses an OctoMap of small voxels). Sensed geometry is noisy and includes the robot itself, so a self-filter removes points that fall on the robot's own links before building the map. For a small teaching arm, known geometry is usually enough: the table, a box for the camera stand, and the objects you will pick." },
 
-      { t: "deep", title: "C-space obstacles for a point robot: the Minkowski sum", blocks: [
+      { t: "deep", title: "C-space obstacles for a translating robot: the Minkowski sum", blocks: [
         { t: "p", text: "For a robot that only translates (a disc or polygon moving in the plane), C_obs has a clean description: it is the obstacle grown by the robot's shape reflected through its reference point, the Minkowski sum O ⊕ (-A). A disc robot of radius r turns every obstacle into the obstacle inflated by r, which is exactly what costmap inflation does in Nav2. For convex polygons the sum is a convex polygon computable in linear time by merging edge lists sorted by angle." },
         { t: "p", text: "Rotation breaks this simplicity: a polygonal robot that can also rotate has a 3D C-space, and each slice at fixed θ is a different Minkowski sum. With joints, link shapes sweep along curves and no closed form exists. That is the historical reason sampling-based planners, which never build C_obs, took over in the late 1990s." },
       ] },
@@ -427,6 +427,12 @@ arm_controller:
   ros__parameters:
     joints: [joint1, joint2, joint3, joint4]
     command_interfaces: [position]
+    state_interfaces: [position]
+
+gripper_controller:
+  ros__parameters:
+    joints: [gripper_joint]
+    command_interfaces: [position]
     state_interfaces: [position]`, caption: "ros2_control side. Hobby servos accept position only, so command and state are both position." },
       { t: "p", text: "The **hardware interface** is the only part that changes between simulation and the real arm. With `mock_components/GenericSystem` (what demo.launch.py uses) the commanded positions are simply echoed back as states. In Gazebo you use the gz_ros2_control plugin. For a hobby arm you write a small `hardware_interface::SystemInterface` plugin, or a bridge node, that sends joint angles over serial to an ESP32 or Uno driving the servos and reports back the last commanded (or measured) angles. Hobby servos have no position feedback, so the state is open-loop; the trajectory still has to respect speed limits you measured." },
 
@@ -531,7 +537,7 @@ int main(int argc, char* argv[])
       { t: "p", text: "Choosing a planner is one call: `setPlannerId(\"RRTConnectkConfigDefault\")` in C++, or the `planner_id` field of the OMPL parameters in MoveItPy. Give it `setPlanningTime(5.0)`; RRTConnect usually finishes in tens of milliseconds for a small arm, while RRT* uses the whole budget to improve the path." },
 
       { t: "deep", title: "Making KDL work for a 4-DOF arm", blocks: [
-        { t: "p", text: "KDL solves full 6D pose IK by default. A 4-DOF arm cannot match an arbitrary orientation, so almost every pose goal fails with \"no IK solution\". Three remedies, in increasing effort. First, in `kinematics.yaml` set `position_only_ik: True` for the arm group (supported by the KDL plugin), and give orientation through a pitch you choose in the goal; MoveIt then matches only position. Second, use a pose goal with generous orientation tolerances (`set_goal_orientation_tolerance` in C++). Third, and best for small arms, write an IK plugin wrapping your analytic solver from a10; the plugin interface is `kinematics::KinematicsBase` and your solver returns all branches instantly." },
+        { t: "p", text: "KDL solves full 6D pose IK by default. A 4-DOF arm cannot match an arbitrary orientation, so almost every pose goal fails with \"no IK solution\". Three remedies, in increasing effort. First, in `kinematics.yaml` set `position_only_ik: True` for the arm group (supported by the KDL plugin), and give orientation through a pitch you choose in the goal; MoveIt then matches only position. Second, use a pose goal with generous orientation tolerances (`setGoalOrientationTolerance` in C++). Third, and best for small arms, write an IK plugin wrapping your analytic solver from a10; the plugin interface is `kinematics::KinematicsBase` and your solver returns all branches instantly." },
         { t: "p", text: "Alternatively plan in joint space directly: compute IK yourself, then call `set_goal_state(robot_state=...)` in MoveItPy or `setJointValueTarget(...)` in C++. The planner then only has to find a collision-free joint path, which is the most robust approach for a hobby arm." },
       ] },
       { t: "deep", title: "Writing a serial hardware interface for hobby servos", blocks: [
@@ -642,7 +648,7 @@ int main(int argc, char* argv[])
 
 Example: m = 0.05 kg, μ = 0.4 (rubber pads on cardboard), a = 2 m/s², SF = 2
 N ≥ 0.05 × (9.81 + 2) × 2 / (2 × 0.4) = 1.181 / 0.8 = 1.48 N per finger`, caption: "Each finger squeezes with N; friction on both faces carries the weight." },
-      { t: "p", text: "Check: 2 × 0.4 × 1.48 = 1.18 N of friction against a weight-plus-inertia load of 0.05 × 11.81 = 0.59 N, a margin of exactly 2. If the gripper servo is SG90-class (about 1.8 kg·cm = 0.18 N·m) driving fingers through a 2 cm effective lever, each finger can push up to about 0.18 / 0.02 = 9 N at stall, far more than needed. In practice you limit it so you do not crush the object. Rubber finger pads matter more than force: bare plastic on plastic has μ around 0.2 to 0.3, which doubles the needed squeeze compared with rubber at μ ≈ 0.6 or more." },
+      { t: "p", text: "Check: 2 × 0.4 × 1.48 = 1.18 N of friction against a weight-plus-inertia load of 0.05 × 11.81 = 0.59 N, a margin of exactly 2. If the gripper servo is SG90-class (about 1.8 kg·cm = 0.18 N·m) driving fingers through a 2 cm effective lever, the servo can deliver about 0.18 / 0.02 = 9 N at the fingertips at stall (about 4.5 N of squeeze per finger when one servo drives both fingers through gears), still about three times what is needed. In practice you limit it so you do not crush the object. Rubber finger pads matter more than force: bare plastic on plastic has μ around 0.2 to 0.3, which doubles the needed squeeze compared with rubber at μ ≈ 0.6 or more." },
       { t: "p", text: "Two more rules. **Grasp through the centre of mass**: if the fingers grip off-centre by distance e, gravity produces a torque m·g·e that friction must also resist, and the object swings. **Use form closure where you can**: fingers shaped to wrap around a cylinder resist slipping by geometry, not only friction. For suction, holding force is ΔP × A: a 20 mm cup (A = 3.14 × 10⁻⁴ m²) at a vacuum of 50 kPa gives 15.7 N before any safety factor, but only on a sealed, flat surface." },
 
       { t: "h", text: "Compliance and impedance control in outline" },

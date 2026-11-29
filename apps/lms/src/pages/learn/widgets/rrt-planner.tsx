@@ -205,7 +205,7 @@ export default function RrtPlanner() {
   const straight = dist(START, GOAL);
   const len = res?.path ? pathLength(res.path) : 0;
   const inputCls = "min-h-9 w-full rounded-md border border-subtle bg-raised px-1 font-mono text-[13px] text-body";
-  const treeCol = ["var(--k-primary)", "var(--k-success)"];
+  const treeCol = ["var(--k-primary-text)", "var(--k-success)"];
 
   return (
     <Frame title="RRT and RRT-Connect in 2D"
@@ -244,7 +244,7 @@ export default function RrtPlanner() {
           {done && res?.path && <polyline points={res.path.map((p) => `${X(p[0])},${Y(p[1])}`).join(" ")} fill="none" stroke="var(--k-warning)" strokeWidth={3} />}
           {done && smooth && sm && <polyline points={sm.map((p) => `${X(p[0])},${Y(p[1])}`).join(" ")} fill="none" stroke="var(--k-error)" strokeWidth={3} strokeDasharray="8 4" />}
           {([[START, "S"], [GOAL, "G"]] as const).map(([p, l]) => (
-            <g key={l}><circle cx={X(p[0])} cy={Y(p[1])} r={ROBOT_R * S} fill="var(--k-primary)" />
+            <g key={l}><circle cx={X(p[0])} cy={Y(p[1])} r={ROBOT_R * S} fill="var(--k-primary-text)" />
               <text x={X(p[0])} y={Y(p[1]) + 4} textAnchor="middle" fontSize="11" fontWeight="bold" fill="var(--k-base-100)">{l}</text></g>
           ))}
         </svg>

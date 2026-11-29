@@ -45,7 +45,7 @@ export default function Aliasing() {
       <Plot x={[0, T_END]} y={[-1.2, 1.2]} xLabel="time (s)" yLabel="signal"
         series={[
           { label: `true sine, ${f} Hz`, points: signal, color: "var(--k-border-strong)" },
-          { label: "samples (stems)", points: stems, color: "var(--k-primary)" },
+          { label: "samples (stems)", points: stems, color: "var(--k-primary-text)" },
           { label: `apparent sine, ${+fa.toFixed(2)} Hz`, points: apparent, dashed: true, color: "var(--k-error)" },
         ]} />
       <Readouts items={[

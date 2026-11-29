@@ -96,7 +96,7 @@ img = cv2.imread(sorted(glob.glob("calib/*.png"))[0])
 newK, roi = cv2.getOptimalNewCameraMatrix(K, dist, size, 1, size)
 cv2.imwrite("undistorted.png", cv2.undistort(img, K, dist, None, newK))`, caption: "Checkerboard calibration with OpenCV 4.x or 5.x. Images go in a folder called calib." },
       { t: "p", text: "This script was tested on synthetic views rendered through a known camera with fx = fy = 700, cx = 320, cy = 240 and k1 = -0.2. It recovered fx ≈ 699.9, fy ≈ 700.1, cx ≈ 320.8, cy ≈ 240.8 with an RMS error of 0.17 px. Three of the twelve views were rejected because the board ran off the image, which is normal: `findChessboardCorners` needs the whole grid in view." },
-      { t: "note", kind: "tip", text: "In ROS 2 the `camera_calibration` package (`ros2 run camera_calibration cameracalibrator --size 9x6 --square 0.025`) does the same job interactively and writes a YAML file that the camera driver publishes as `sensor_msgs/CameraInfo`. Under the hood it calls the same OpenCV functions." },
+      { t: "note", kind: "tip", text: "In ROS 2 the `camera_calibration` package (`ros2 run camera_calibration cameracalibrator --size 9x6 --square 0.025 --ros-args -r image:=/camera/image_raw`, with the topic name of your driver) does the same job interactively and writes a YAML file that the camera driver publishes as `sensor_msgs/CameraInfo`. Under the hood it calls the same OpenCV functions." },
 
       { t: "deep", title: "Why calibration works: counting unknowns and Zhang's method", blocks: [
         { t: "p", text: "A flat board in view defines a **homography**: a 3 × 3 matrix H, known up to scale, that maps board coordinates (X, Y, 1) to pixels. Each image gives one H with 8 degrees of freedom. Writing H = K [r1 r2 t] (the first two columns of the rotation and the translation) and using the facts that r1 and r2 are orthogonal and of equal length gives two linear constraints on the matrix B = K⁻ᵀ K⁻¹ per image." },
@@ -403,10 +403,10 @@ if __name__ == "__main__":
         ["Range", "0.15 to 12 m", "Anything closer than the minimum is invisible"],
         ["Scan rate", "5.5 to 10 Hz", "How often the whole circle is refreshed"],
         ["Sample rate", "about 8000 per second", "Samples per scan = sample rate / scan rate"],
-        ["Angular resolution", "about 1°", "Gap between neighbouring beams"],
+        ["Angular resolution", "1° or finer at 5.5 Hz (about 0.25° at the full sample rate)", "Gap between neighbouring beams"],
         ["Range accuracy", "about 1% of range", "Noise on each reading"],
       ], caption: "Check your own unit's datasheet; models differ." },
-      { t: "p", text: "Angular resolution matters more than people expect. At 1° spacing, neighbouring beams at 5 m are 5 × 0.01745 ≈ 0.087 m apart, so a 2 cm chair leg can fall between beams completely. Also remember the scan is a single plane at the height of the sensor: a table top above it or a low step below it is invisible." },
+      { t: "p", text: "Angular resolution matters more than people expect. At the datasheet's worst case of 1° spacing, neighbouring beams at 5 m are 5 × 0.01745 ≈ 0.087 m apart, so a 2 cm chair leg can fall between beams completely. Also remember the scan is a single plane at the height of the sensor: a table top above it or a low step below it is invisible." },
       { t: "note", kind: "safety", text: "Robot LiDARs are Class 1 lasers, safe in normal use, but never look into the optics of a stationary or opened unit, and do not run a unit with a damaged housing. Keep the spinning head clear of fingers and cables." },
 
       { t: "h", text: "From a scan to points" },
@@ -440,7 +440,7 @@ def nearest_in_front(points, half_width=0.2):
 
 f = 600 px, B = 0.05 m, d = 15 px:
 Z = 600 × 0.05 / 15 = 2.0 m`, caption: "Stereo depth from disparity." },
-      { t: "p", text: "The formula explains stereo's main weakness. Disparity shrinks as 1/Z, so a fixed one pixel matching error causes a depth error that grows as Z². In the example, d = 14 instead of 15 gives Z = 2.14 m, a 7% error from one pixel. At 4 m (d = 7.5) the same pixel error is about 14%. Stereo is precise near the robot and rough far away, which is why the useful range of small depth cameras is a few metres." },
+      { t: "p", text: "The formula explains stereo's main weakness. Disparity shrinks as 1/Z, so a fixed one pixel matching error causes a depth error that grows as Z². In the example, d = 14 instead of 15 gives Z = 2.14 m, a 7% error from one pixel. At 4 m (d = 7.5) the same pixel error (d = 6.5, Z = 4.62 m) is about 15%. Stereo is precise near the robot and rough far away, which is why the useful range of small depth cameras is a few metres." },
 
       { t: "h", text: "Point clouds" },
       { t: "p", text: "Back-projecting each depth pixel with the inverse of the pinhole model gives a 3D point, and the set of all of them is a **point cloud** (ROS type `sensor_msgs/PointCloud2`)." },
@@ -573,7 +573,7 @@ IoU = 25 / 175 ≈ 0.143`, caption: "Two boxes shifted by half their width overl
 assert abs(iou((0, 0, 10, 10), (5, 5, 15, 15)) - 25 / 175) < 1e-9`, caption: "IoU with its check." },
 
       { t: "h", text: "Running on edge hardware" },
-      { t: "p", text: "A YOLO nano model at 640 × 640 input needs several billion multiply-accumulate operations per frame. On a Raspberry Pi 5's CPU that gives a few frames per second at best. Two common ways to get real time on a student budget:" },
+      { t: "p", text: "A YOLO nano model at 640 × 640 input needs several billion multiply-accumulate operations per frame. On a Raspberry Pi 5's CPU, Ultralytics' own benchmarks for YOLO26n give about 3 frames per second in PyTorch, 8 with ONNX Runtime and 15 with NCNN, before capture and post-processing. Two common ways to get real time on a student budget:" },
       { t: "table", head: ["Platform", "Accelerator", "Model format", "How you get there"], rows: [
         ["Raspberry Pi 5 + AI HAT+ / AI Kit", "Hailo-8L or Hailo-8 NPU (13 or 26 TOPS)", "HEF (Hailo executable)", "Export to ONNX, compile with the Hailo Dataflow Compiler, or use Hailo's precompiled model zoo"],
         ["NVIDIA Jetson Orin Nano", "Ampere GPU with tensor cores", "TensorRT engine", "`model.export(format=\"engine\", half=True)` on the Jetson itself"],
@@ -623,7 +623,8 @@ class MarkerFollower(Node):
         self.detector = cv2.aruco.ArucoDetector(d, cv2.aruco.DetectorParameters())
         self.obj = np.array([[-L/2, L/2, 0], [L/2, L/2, 0],
                              [L/2, -L/2, 0], [-L/2, -L/2, 0]], np.float32)
-        self.create_subscription(CameraInfo, "camera/camera_info", self.on_info, 10)
+        self.create_subscription(CameraInfo, "camera/camera_info", self.on_info,
+                                 qos_profile_sensor_data)
         self.create_subscription(Image, "camera/image_raw", self.on_image,
                                  qos_profile_sensor_data)
         self.pub = self.create_publisher(Twist, "cmd_vel", 10)
@@ -671,7 +672,7 @@ if __name__ == "__main__":
 
       { t: "deep", title: "Inside a YOLO head and the loss it is trained with", blocks: [
         { t: "p", text: "A YOLO network has a **backbone** (convolutions that extract features, downsampling the image by 8, 16 and 32), a **neck** that mixes features across those scales, and a **head** that, at every cell of each grid, predicts box geometry, an objectness or class score per class. A 640 × 640 input gives grids of 80 × 80, 40 × 40 and 20 × 20, which is 8400 candidate locations. Small objects are found on the fine grid and large ones on the coarse grid." },
-        { t: "p", text: "Training combines a classification loss (binary cross entropy per class) with a box regression loss based on IoU (CIoU, which also penalises centre distance and aspect ratio mismatch) and, in recent versions, distribution focal loss for box edges. Older models then needed **non-maximum suppression** to delete the many overlapping predictions of one object; NMS is awkward on accelerators because it is sequential and data dependent. YOLO26 is trained with one-to-one label assignment so each object produces one box, removing NMS from deployment." },
+        { t: "p", text: "Training combines a classification loss (binary cross entropy per class) with a box regression loss based on IoU (CIoU, which also penalises centre distance and aspect ratio mismatch) and, in YOLOv8 and YOLO11, distribution focal loss for box edges (YOLO26 drops it to simplify the head). Older models then needed **non-maximum suppression** to delete the many overlapping predictions of one object; NMS is awkward on accelerators because it is sequential and data dependent. YOLO26 is trained with one-to-one label assignment so each object produces one box, removing NMS from deployment." },
         { t: "p", text: "Fine-tuning on your own objects needs a few hundred labelled images per class, labelled in a tool such as CVAT or Label Studio, then `model.train(data=\"my.yaml\", epochs=100, imgsz=640)`. Always hold out a test set captured on a different day and place, or you will measure memorisation, not detection." },
       ] },
       { t: "deep", title: "Kalman tracking in detail", blocks: [
@@ -687,7 +688,7 @@ update:   K = P⁻ Hᵀ (H P⁻ Hᵀ + R)⁻¹
     ],
     mistakes: [
       "**Benchmarking inference alone.** Pre and post processing and copies often double the real latency. Time the whole loop.",
-      "**Subscribing to camera images with reliable QoS.** Most drivers publish best effort; use `qos_profile_sensor_data` or you receive nothing.",
+      "**Subscribing to camera images with reliable QoS.** Many drivers publish best effort; use `qos_profile_sensor_data` or you receive nothing.",
       "**No watchdog on the velocity command.** If the target disappears, the robot keeps executing the last command. Always time out to zero.",
       "**Steering on pixel error with a fixed gain.** The gain then changes with resolution and lens. Steer on bearing in radians.",
       "**Assuming quantisation is free.** An INT8 model calibrated on unrepresentative images can lose a lot of accuracy. Calibrate with images from your robot's camera.",

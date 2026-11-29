@@ -35,7 +35,7 @@ const THRESHOLD_SCALE =
   "The number filled in is only a starting guess for your board: the Arduino Uno's 10-bit ADC reads 0 to 1023 and the ESP32's 12-bit ADC reads 0 to 4095, so the same voltage gives a number about four times bigger on the ESP32.";
 
 const HYSTERESIS_HOW =
-  "put a second If/Else in the false branch that switches off only past a second number some distance away, and leave that second If/Else's false branch empty so readings inside the band change nothing";
+  "put a second If/Else in the false branch that changes back only past a second number some distance away, and leave that second If/Else's false branch empty so readings inside the band change nothing";
 
 // ─── Guides ──────────────────────────────────────────────────────────────────
 
@@ -684,8 +684,8 @@ export const TUTORIAL_GUIDES: Record<string, TutorialGuide> = {
   // ── Kokoon robot board ────────────────────────────────────────────────────
 
   builtin_rc_car: {
-    goal: "Build a two-wheel robot car on the Kokoon board that drives its left and right wheel motors, with two push buttons ready to steer it.",
-    concepts: ["DC motor speed and direction", "motor ports", "push button input", "loop timing"],
+    goal: "Build a two-wheel robot car on the Kokoon board that drives forward while one button is held, reverses while the other is held, and stops when you let go.",
+    concepts: ["DC motor speed and direction", "motor ports", "push button input", "nested if / else"],
     parts: [
       "Kokoon board (ESP32-S3) with its onboard motor driver",
       "two DC gear motors with wheels",
@@ -693,45 +693,58 @@ export const TUTORIAL_GUIDES: Record<string, TutorialGuide> = {
       "two push buttons and jumper wires",
     ],
     wiring:
-      "Switch the power off and unplug USB before wiring. Plug one motor into a left motor port and the other into a right motor port; the onboard driver supplies the motor current, so no motor ever connects to a GPIO pin. " +
-      "Each push button goes between its pin and GND. The Push Button block turns on the board's internal pull-up, so no resistor is needed. " +
-      "Lift the car so its wheels are off the table before you press Run, because the motors start straight away.",
+      "Switch the power off and unplug USB before wiring. Plug the left wheel motor into motor port L1 and the right wheel motor into R1; the onboard driver supplies the motor current, so no motor ever connects to a GPIO pin. " +
+      "Each push button goes between its signal pin and GND, on the sensor port and pin shown on its Push Button block. The block turns on the board's internal pull-up, so no resistor is needed. " +
+      "Lift the car so its wheels are off the table for the first test: the motors stay still until a button is pressed, but a wrong wire should not send the car off the desk.",
     blockNotes: {
       car_n1:
         "Everything joined to the body repeats forever. This loop has no delay of its own: the Sleep block at the end of the chain sets the pace instead.",
       car_n2:
-        "Reads the forward button into fwd_btn: 1 while pressed, 0 when released. In this starter the value is read but nothing uses it yet, so connecting it to the motors with an If/Else is your first extension.",
+        "Reads the forward button into fwd_btn: 1 while pressed, 0 when released. Reading both buttons first, before any decision, means every pass works from a fresh pair of values.",
       car_n3:
-        "Reads the backward button into bwd_btn in the same way: 1 while pressed, 0 when released. Like fwd_btn it is stored but not yet used.",
+        "Reads the backward button into bwd_btn in the same way. It sits on the second pin of the same sensor port, so the Port stays the same and only the Data Pin changes.",
+      car_n7:
+        "The first decision: is fwd_btn equal to 1? If yes, the true branch drives forward. If no, the false branch goes on to ask about the backward button. Forward is asked first, so it wins when both buttons are held.",
       car_n4:
-        "Drives one wheel motor Forward at 80 % through the board's onboard motor driver. The Motor Port on the block chooses which motor output this is, so set it to a left port such as L1.",
+        "Forward pressed: drives the left wheel (Motor Port L1) Forward at 70 % through the board's onboard motor driver. A new block starts at 50 %, so set the speed as well as the direction.",
       car_n5:
-        "Drives the other wheel motor, also Forward at 80 %. Set its Motor Port to a right port such as R1: if both blocks name the same port, only one wheel turns.",
+        "Drives the right wheel Forward at 70 %. Set its Motor Port to R1: a new block starts on L1, and two blocks on one port turn only one wheel.",
+      car_n8:
+        "Runs only when forward is not pressed, and asks the second question: is bwd_btn equal to 1? An If/Else inside the false branch of another gives three outcomes: forward, backward or stop.",
+      car_n9:
+        "Backward pressed: the left wheel (Motor Port L1) in Reverse at 70 %. It is the forward block with only the direction changed.",
+      car_n10:
+        "The right wheel in Reverse at 70 %, so both wheels pull the car straight back. Set its Motor Port to R1.",
+      car_n11:
+        "Neither button pressed: Brake stops the left wheel (Motor Port L1). Without this branch the motors would keep the last command and the car would never stop.",
+      car_n12:
+        "Brake on the right wheel: set its Motor Port to R1. Every path through the two decisions ends by commanding both wheels, so no wheel is ever left running by mistake.",
       car_n6:
         "Waits 50 ms before the loop runs again, so the buttons are checked about 20 times a second. That feels instant to a driver and stops the motors being rewritten thousands of times a second.",
     },
     observe: [
-      "With the wheels lifted, a motor runs forward at 80 % as soon as the program starts, whatever the buttons do: the starter has no decision yet.",
-      "Both motor blocks start on the same Motor Port, so only one wheel turns until you set the second block to a right port such as R1.",
-      "If a wheel turns backwards, swap that motor's plug or change its block to Reverse.",
+      "Nothing moves when the program starts: with no button pressed, both wheels are on Brake.",
+      "Hold the forward button and both wheels turn forward at 70 %; let go and they stop within a twentieth of a second. The backward button does the same in reverse.",
+      "Hold both buttons and the car drives forward, because the forward question is asked first.",
+      "If one wheel turns the wrong way, the motors are mounted as mirror images: swap that motor's plug round, or swap Forward and Reverse on that wheel's blocks.",
     ],
     tryNext: [
-      "Add an If/Else after the buttons that tests fwd_btn == 1: run both motors Forward in the true branch and set both to Brake in the false branch.",
-      "Inside that false branch, add a second If/Else on bwd_btn == 1 that runs both motors in Reverse, keeping Brake for when neither button is pressed.",
-      "Make the car turn on the spot when both buttons are pressed together: one motor Forward and the other Reverse.",
+      "Make reversing gentler: lower the speed on the two Reverse blocks to 50 %.",
+      "Spin on the spot when both buttons are held: in the true branch of the first If/Else, add an If/Else on bwd_btn == 1 with L1 Forward and R1 Reverse in its true branch, and move the two Forward blocks into its false branch.",
+      "Add a turbo button like the Tank project: a Variable block sets speed to 60 or 100, and each motor block's speed is bound to the variable speed instead of the fixed 70.",
     ],
     hints: [
-      "Which blocks tell you whether each button is pressed?",
-      "The motors should only move while a button is held. Which block makes that choice?",
-      "Put an If/Else after the two Push Button blocks testing fwd_btn == 1, and move the two motor blocks into its true branch.",
-      "False branch: two DC Motor blocks set to Brake, one per motor port. Then repeat the idea with bwd_btn and Reverse.",
+      "The car has three states: forward, backward and stopped. How many yes or no questions does it take to choose between three things?",
+      "Read both buttons first, then decide. Which block makes a decision, and where can a second one go?",
+      "After the two Push Button blocks: an If/Else on fwd_btn == 1. True branch: two DC Motor blocks set Forward at 70 %, one on Motor Port L1 and one on R1.",
+      "False branch: a second If/Else on bwd_btn == 1, with two Reverse blocks on true and two Brake blocks on false. The Sleep block hangs off the bottom of the first If/Else.",
     ],
-    minutes: 30,
+    minutes: 35,
   },
 
   builtin_tank: {
-    goal: "Build a tracked robot on the Kokoon board that drives its left and right treads from one Multi Motor block, with three buttons ready for steering and turbo.",
-    concepts: ["differential steering", "multi motor control", "push button input", "loop timing"],
+    goal: "Build a tracked robot on the Kokoon board that pivots left or right, drives straight with both buttons held, stops when you let go, and goes faster while a turbo button is held.",
+    concepts: ["differential steering", "multi motor control", "variables", "nested if / else"],
     parts: [
       "Kokoon board (ESP32-S3) with its onboard motor driver",
       "tank chassis with left and right tread motors",
@@ -740,44 +753,63 @@ export const TUTORIAL_GUIDES: Record<string, TutorialGuide> = {
     ],
     wiring:
       "Switch the power off and unplug USB before wiring. Plug the left tread motor(s) into the left motor ports (L1, L2) and the right tread motor(s) into the right ports (R1, R2); the onboard driver supplies the motor current. " +
-      "Each push button goes between its pin and GND, using the board's internal pull-up, so no resistor is needed. " +
-      "Lift the tank so the treads are clear of the table before you press Run.",
+      "Each push button goes between its signal pin and GND, on the sensor port and pin shown on its Push Button block, using the board's internal pull-up, so no resistor is needed. " +
+      "Lift the tank so the treads are clear of the table for the first test.",
     blockNotes: {
       tank_n1:
         "Everything joined to the body repeats forever. The Sleep block at the end of the chain sets how often it runs.",
       tank_n2:
-        "Reads the left button into left_btn: 1 while pressed, 0 when released. The starter stores it but does not use it yet; steering with it is the first extension.",
+        "Reads the left button into left_btn: 1 while pressed, 0 when released.",
       tank_n3:
-        "Reads the right button into right_btn: 1 while pressed, 0 when released. It is ready for an If/Else that pivots the tank to the right.",
+        "Reads the right button into right_btn. It uses the second pin of the same sensor port as the left button.",
       tank_n4:
-        "Reads the turbo button into turbo_btn. A natural use is a higher speed while it is held.",
+        "Reads the turbo button into turbo_btn. Two sensor ports give four signal pins, and this button takes the first pin of the second port.",
+      tank_n7:
+        "Chooses the speed for this pass before any motor is touched: is turbo_btn equal to 1? Deciding the speed once, in one place, keeps the four motor blocks further down simple.",
+      tank_n8:
+        "Turbo held: stores 100 in the variable speed, which the motor blocks read as 100 %.",
+      tank_n9:
+        "Turbo not held: stores 60 in speed. One of these two Variable blocks runs on every pass, so speed always has a value before a motor block uses it.",
+      tank_n10:
+        "The steering decision starts here: is left_btn pressed? Each branch then asks about right_btn, which gives four cases from two buttons: both, left only, right only, none.",
+      tank_n11:
+        "Left is pressed. Is right_btn pressed as well? Yes means both buttons, so drive straight; no means left alone, so pivot left.",
+      tank_n12:
+        "Both buttons: left side and right side Forward, so the tank drives straight ahead. Switch the block's View to L/R, which sets the two left ports and the two right ports as pairs, and type speed into the variable box of each side so both follow the variable speed.",
       tank_n5:
-        "Sets the speed and direction of every motor port in one block. A tank steers by running its two treads differently: both forward drives straight, left forward and right reverse pivots it on the spot to the right. Check each motor row on the block before you run, because those rows decide what the treads do.",
+        "Left only: View on L/R again, left side Reverse and right side Forward, both bound to the variable speed. Running the two sides against each other pivots the tank to the left on the spot, which is how a tank steers without a steering wheel.",
+      tank_n13:
+        "Left is not pressed. Is right_btn pressed? Yes means pivot right; no means nothing is pressed, so stop.",
+      tank_n14:
+        "Right only: View on L/R, left side Forward and right side Reverse, both bound to the variable speed. It is the mirror image of the left pivot.",
+      tank_n15:
+        "No button: switch Sync all to Sync, which applies one setting to all four motor ports, and set it to Brake. Without this branch the treads would keep their last command after you let go.",
       tank_n6:
         "Waits 50 ms before the next pass, so the buttons are checked about 20 times a second. That feels instant, and the motors are not rewritten thousands of times a second.",
     },
     observe: [
-      "With the treads lifted, every motor output runs at the speed and direction shown in its row of the Multi Motor block (Forward at 50 % until you change them) as soon as the program starts. The buttons do not change anything yet.",
-      "Set the left rows to Forward and the right rows to Reverse and the tank spins on the spot.",
-      "If one tread turns the wrong way, swap that motor's plug or change its direction on the block.",
+      "Nothing moves when the program starts: with no button pressed, every motor is on Brake.",
+      "Hold left and the tank pivots left on the spot; hold right and it pivots right; hold both and it drives straight ahead. Let go and it stops.",
+      "Hold turbo together with any of those and the treads run at 100 % instead of 60 %. Turbo alone does nothing, because no direction is chosen.",
+      "If one tread runs the wrong way, swap that motor's plug round, or swap Forward and Reverse for that side on the three driving blocks.",
     ],
     tryNext: [
-      "Add an If/Else on left_btn == 1 that sets left Reverse and right Forward (pivot left), with all motors on Brake in the false branch.",
-      "Add a second If/Else for right_btn == 1 that pivots right, so the tank turns either way.",
-      "Use turbo_btn: when it is pressed, use a Multi Motor block with a higher speed than the normal one.",
+      "Tune the two speeds: try 40 for careful driving and 80 for turbo, and see how sharply the tank pivots at each.",
+      "Make a gentler swing turn: in the two pivot blocks set the inner side to Brake instead of Reverse, so the tank turns round one tread.",
+      "Add a fourth button on the free sensor port pin for reverse: an If/Else on it, before the steering decision, that runs both sides in Reverse.",
     ],
     hints: [
-      "How does a tank turn without a steering wheel?",
-      "Each button needs its own decision. Which block makes it?",
-      "After the three Push Button blocks, add an If/Else on left_btn == 1 with a Multi Motor block in each branch.",
-      "Pivot left: left rows Reverse, right rows Forward. Pivot right: the opposite. Not pressed: every row on Brake.",
+      "How does a tank turn without a steering wheel? And how many different cases can two buttons give?",
+      "Choose the speed first and store it in a variable. Then decide the direction with an If/Else inside each branch of another If/Else.",
+      "After the three Push Button blocks: an If/Else on turbo_btn == 1 with Variable speed = 100 on true and speed = 60 on false. Below it, an If/Else on left_btn == 1 with an If/Else on right_btn == 1 in each branch.",
+      "Four Multi Motor blocks. Both: View on L/R, both sides Forward. Left only: left Reverse, right Forward. Right only: the opposite. None: Sync all on Sync, Brake. Bind the speed of each side to the variable speed.",
     ],
-    minutes: 35,
+    minutes: 45,
   },
 
   builtin_forklift: {
-    goal: "Build a Bluetooth forklift on the Kokoon board that you drive from a phone with single letter commands for driving, turning, lights, the screen and the fork.",
-    concepts: ["Bluetooth Low Energy commands", "command map branches", "timed motor bursts", "servo positions"],
+    goal: "Build a Bluetooth forklift on the Kokoon board that you drive from a phone with single letter commands for driving, turning, speed, lights, the screen and the fork.",
+    concepts: ["Bluetooth Low Energy commands", "command map branches", "timed motor bursts", "a variable shared between commands"],
     parts: [
       "Kokoon board (ESP32-S3) with its onboard motor driver, OLED screen and 8 LED NeoPixel ring",
       "four DC gear motors with wheels",
@@ -790,38 +822,40 @@ export const TUTORIAL_GUIDES: Record<string, TutorialGuide> = {
       "Motors and servo take their current from the board's driver and battery, never from a GPIO pin. Keep fingers clear of the fork and wheels when a command arrives. " +
       "On the phone, scan for the device named Forklift, connect to its UART service and send one letter at a time: F, B, R, L, +, -, N, O, U or D.",
     blockNotes: {
+      fk_n0:
+        "Runs once, before the loop: stores 80 in the variable speed. Every drive block reads speed, so it must exist before the first command arrives; without this block, sending F before + or - would stop the program with an error.",
       fk_n1:
         "Repeats forever, so the board keeps checking for new Bluetooth commands. Each pass handles at most the one command that has just arrived.",
       fk_n2:
         "Makes the board a Bluetooth Low Energy device called Forklift and stores each piece of text the phone sends in cmd. Its command map gives every letter its own output, so F runs the chain on the first output, B the second, and so on. The serial terminal shows a line when a phone connects or disconnects.",
       fk_n3:
-        "F: runs all four motors Forward at 80 % together. Sync mode applies one speed and direction to every motor port, so all the wheels drive straight.",
+        "F: runs all four motors Forward together. With Sync all switched to Sync, one speed and direction applies to every motor port, and the speed is bound to the variable speed (type speed into the block's variable box), so the wheels turn at whatever + or - last chose (80 % at the start).",
       fk_n4:
         "Lets the forklift roll forward for 0.75 s. While it waits the board reads no new commands, so a letter sent now is handled afterwards.",
       fk_n5:
-        "Brakes all four motors. Ending every drive command with a brake makes each F a short, controlled burst, so the forklift cannot run away if the phone disconnects.",
+        "Brakes all four motors (Sync all on Sync, direction Brake). Ending every drive command with a brake makes each F a short, controlled burst, so the forklift cannot run away if the phone disconnects.",
       fk_n6:
-        "B: runs all four motors in Reverse at 80 % in sync mode. It is the F chain with only the direction changed.",
+        "B: runs all four motors in Reverse, again with Sync all on Sync and the speed bound to the variable speed. It is the F chain with only the direction changed.",
       fk_n7:
         "Reverses for 0.75 s, the same length as a forward burst. As with F, the board reads no new commands during this wait.",
       fk_n8:
         "Brakes all four motors at the end of the backward burst. Without it the forklift would keep reversing until the next command arrived.",
       fk_n9:
-        "R: left side Forward and right side Reverse at 70 % in pair mode, which spins the forklift to the right on the spot. Pair mode sets the two left ports and the two right ports separately.",
+        "R: left side Forward and right side Reverse, which spins the forklift to the right on the spot. The block's View is on L/R, which sets the two left ports and the two right ports separately; both sides are bound to the variable speed.",
       fk_n10:
         "Turns for 0.5 s. A shorter burst than driving keeps each turn small and easy to aim.",
       fk_n9b:
         "Brakes every motor after the right turn, so the forklift stops facing its new direction. Each turn is a fixed, repeatable step: send R again to turn further.",
       fk_n11:
-        "L: left side Reverse and right side Forward at 70 %, the mirror image of R. This spins the forklift to the left on the spot.",
+        "L: View on L/R, left side Reverse and right side Forward at the variable speed, the mirror image of R. This spins the forklift to the left on the spot.",
       fk_n12:
         "Turns left for 0.5 s. Keep it the same as the right turn so that left and right steps match.",
       fk_n12b:
         "Brakes every motor after the left turn. Like every other drive chain, this command ends with the robot standing still.",
       fk_n13:
-        "+: stores 100 in the variable speed. The motor blocks still use their own fixed numbers, so this has no effect until you create speed before the loop and bind it to them, which is an extension.",
+        "+: stores 100 in speed. Nothing moves yet: the new value is used by the next F, B, R or L, because those motor blocks read speed each time they run.",
       fk_n14:
-        "-: stores 40 in speed, the slow setting for careful lifting. Like +, it only matters once the motor blocks read speed.",
+        "-: stores 40 in speed, the slow setting for careful lifting. It stays in force until + is sent or the board restarts, when speed goes back to 80.",
       fk_n15:
         "N: lights all 8 LEDs of the onboard NeoPixel ring cyan at 80 % brightness, a working light for the forklift. The ring stays lit until another command changes it.",
       fk_n16:
@@ -834,68 +868,90 @@ export const TUTORIAL_GUIDES: Record<string, TutorialGuide> = {
     observe: [
       "The serial terminal prints a line when your phone connects and another when it disconnects.",
       "Sending F or B gives a 0.75 s burst forward or backward and then a stop; R and L give a 0.5 s turn.",
+      "Send - and then F: the burst is clearly slower and shorter in distance (40 %). Send + and then F: it is the fastest (100 %). Before either, bursts run at 80 %.",
       "N lights the NeoPixel ring cyan, O shows the status text on the OLED, and U and D move the fork.",
     ],
     tryNext: [
       "Add an S command to the command map that brakes all motors immediately, wired to a Multi Motor block set to Brake.",
-      "Make + and - work: add a Variable block speed = 80 before the Forever Loop, so speed exists before any command arrives, then bind speed to the speed of the motor blocks in the F and B chains.",
+      "Give + and - more than two settings: change their values to min(100, speed + 20) and max(40, speed - 20), so each press steps the speed up or down and it never leaves 40 to 100.",
       "Change the N command to switch the ring off with a second letter, or to a different colour for reversing.",
     ],
     hints: [
       "Which block receives text from the phone, and how does it decide which chain to run?",
-      "A drive command needs three steps so the forklift stops on its own. What are they?",
-      "From the BLE block's F output: Multi Motor (sync, Forward 80), Sleep 0.75, Multi Motor (sync, Brake).",
-      "Turns use pair mode: R is left Forward and right Reverse at 70, Sleep 0.5, then Brake. U and D each go to one Servo block at 0 and 90.",
+      "A drive command needs three steps so the forklift stops on its own. What are they? And where must speed get its first value?",
+      "A Variable block speed = 80 above the Forever Loop. From the BLE block's F output: Multi Motor (Sync, Forward, speed bound to the variable speed), Sleep 0.75, Multi Motor (Sync, Brake).",
+      "Turns use the L/R view: R is left Forward and right Reverse, Sleep 0.5, then Brake. + and - each go to a Variable block (speed = 100, speed = 40). U and D each go to one Servo block at 0 and 90.",
     ],
     minutes: 60,
   },
 
   builtin_turret: {
-    goal: "Build a two-axis pan and tilt turret on the Kokoon board with two servos, and four buttons ready to aim it.",
-    concepts: ["servo angle", "servo ports", "push button input", "loop timing"],
+    goal: "Build a two-axis pan and tilt turret on the Kokoon board that you aim with four buttons: each button moves its servo a small step for as long as it is held.",
+    concepts: ["servo angle", "servo ports", "variables that remember", "keeping a value inside limits"],
     parts: [
       "Kokoon board (ESP32-S3) with its servo ports",
       "two servos (such as SG90) on a pan and tilt bracket",
       "four push buttons and jumper wires",
     ],
     wiring:
-      "Switch the power off and unplug USB before wiring. Plug the pan servo into one servo port and the tilt servo into another, brown or black wire towards GND, and set each Servo block to its port. A servo plug fits either way round, and reversed power can destroy the servo. " +
-      "Each push button goes between its pin and GND, using the board's internal pull-up. " +
-      "Do not force the bracket round by hand, which strips the servo gears, and keep fingers clear when the program starts.",
+      "Switch the power off and unplug USB before wiring. Plug the pan servo into servo port S1 and the tilt servo into S2, brown or black wire towards GND. A servo plug fits either way round, and reversed power can destroy the servo. " +
+      "Each push button goes between its signal pin and GND, on the sensor port and pin shown on its Push Button block, using the board's internal pull-up. The four buttons use both pins of both sensor ports. " +
+      "Do not force the bracket round by hand, which strips the servo gears, and keep fingers clear when the program starts: both servos move to 90° straight away.",
     blockNotes: {
+      tur_n9:
+        "Runs once, before the loop: stores 90 in pan, the centre of the servo's half turn. The variable remembers the pan angle from one pass to the next, which is what lets a button nudge it step by step.",
+      tur_n10:
+        "Runs once: stores 90 in tilt. Both variables must be set above the Forever Loop, because the loop changes them by adding to or taking from their old value.",
       tur_n1:
         "Everything joined to the body repeats forever. The Sleep block at the end of the chain sets the pace, so the loop itself has no delay.",
       tur_n2:
-        "Reads the pan left button into pan_left: 1 while pressed, 0 when released. The starter stores it but does not use it yet.",
+        "Reads the pan left button into pan_left: 1 while pressed, 0 when released.",
       tur_n3:
-        "Reads the pan right button into pan_right: 1 while pressed, 0 when released. It is ready for an If/Else that moves the pan servo the other way.",
-      tur_n4:
-        "Sends the pan servo to 90°, the centre of its half turn, so the turret faces straight ahead. Set its servo port to the port the pan servo is plugged into.",
+        "Reads the pan right button into pan_right, on the second pin of the same sensor port.",
       tur_n5:
-        "Reads the tilt up button into tilt_up: 1 while pressed, 0 when released. Like the pan buttons, it is stored but not used yet.",
+        "Reads the tilt up button into tilt_up, on the first pin of the second sensor port.",
       tur_n6:
-        "Reads the tilt down button into tilt_down: 1 while pressed, 0 when released. Together with tilt_up it will drive the tilt servo once you add the decisions.",
+        "Reads the tilt down button into tilt_down, on the last free sensor port pin. All four buttons are read before any decision is made.",
+      tur_n11:
+        "Is pan_left pressed? Only the true branch is used: when the button is up, nothing changes and the program moves on.",
+      tur_n12:
+        "Takes 5 off pan. Writing it as max(0, pan - 5) keeps the larger of 0 and the new angle, so pan can never go below 0.",
+      tur_n13:
+        "Is pan_right pressed? It is a separate question, not the false branch of the first, so holding both buttons takes 5 off and puts 5 back: the turret stays where it is.",
+      tur_n14:
+        "Adds 5 to pan. min(180, pan + 5) keeps the smaller of 180 and the new angle, so pan stops at 180, the end of the servo's travel.",
+      tur_n4:
+        "Sends the pan servo on port S1 to the angle held in pan. The angle box holds the variable's name instead of a number, so the servo follows the variable.",
+      tur_n15:
+        "Is tilt_up pressed? The tilt axis repeats the pan pattern with its own variable.",
+      tur_n16:
+        "Adds 5 to tilt, stopping at 180.",
+      tur_n17:
+        "Is tilt_down pressed?",
+      tur_n18:
+        "Takes 5 off tilt, stopping at 0.",
       tur_n7:
-        "Sends the tilt servo to 45°, a slight upward angle. Give it a different servo port from the pan servo: two blocks on one port fight over the same servo.",
+        "Sends the tilt servo on port S2 to the angle held in tilt. It must be a different port from the pan servo: two blocks on one port fight over the same servo.",
       tur_n8:
-        "Waits 50 ms before the next pass, so the buttons are checked about 20 times a second. A servo only receives a new pulse every 20 ms anyway, so a faster loop would not move it any sooner.",
+        "Waits 50 ms before the next pass. A held button therefore moves its servo 5° twenty times a second, about 100° per second, so a full sweep takes just under two seconds.",
     },
     observe: [
-      "Both Servo blocks start on port S1, so the one servo plugged into S1 is told 90° and then 45° on every pass and settles at 45°. Set the tilt block to another port such as S2.",
-      "Once the ports differ, the pan servo centres at 90° and the tilt servo moves to 45°, and both hold there.",
-      "The buttons do not move anything yet: the angles are fixed numbers in the starter.",
+      "When the program starts, both servos move to 90° and hold there.",
+      "Hold pan right and the turret sweeps smoothly one way; let go and it stays exactly where it stopped. Pan left sweeps back. The tilt buttons do the same on the other servo.",
+      "Keep a button held and the servo stops at the end of its range (0° or 180°) instead of straining past it.",
+      "If left and right, or up and down, are the wrong way round for your bracket, swap the two buttons' wires or swap the + and - in that pair of Variable blocks.",
     ],
     tryNext: [
-      "Add an If/Else on pan_left == 1 that sends the pan servo to 45°, with 90° in the false branch, and test it.",
-      "Make the buttons step the angle: a Variable block pan = 90 before the loop, pan = pan + 5 while pan_right is pressed, and the pan servo's angle set to pan.",
-      "Do the same for tilt with tilt_up and tilt_down, and stop the angles going below 0 or above 180 with an If/Else.",
+      "Change the feel: a step of 2 instead of 5 gives slow, fine aiming; a step of 10 is fast but jumpy.",
+      "Protect the bracket: if the tilt arm hits the frame before 0 or 180, narrow its limits, for example max(30, tilt - 5) and min(150, tilt + 5).",
+      "Add a recentre: put an If/Else on pan_left == 1 just before the Sleep, with a second If/Else on pan_right == 1 in its true branch that sets pan and tilt back to 90 when both pan buttons are held.",
     ],
     hints: [
-      "Which block sets an angle, and how does it know which servo to move?",
-      "Each button needs its own decision. Which block makes it?",
-      "Add an If/Else after the pan buttons with a Servo block in each branch, both on the pan servo's port.",
-      "For smooth aiming, keep the angle in a variable before the loop and add or subtract 5 in each branch, then send the servo to that variable.",
+      "A servo block needs an angle. If a button should nudge the angle a little each time, where does the program keep the angle between passes?",
+      "Two Variable blocks above the loop (pan = 90, tilt = 90). Inside the loop, each button gets its own If/Else that changes one variable.",
+      "After the four Push Button blocks: If pan_left == 1, a Variable block pan = max(0, pan - 5) on true. Then If pan_right == 1 with pan = min(180, pan + 5). Then a Servo block on S1 with pan typed in its angle box.",
+      "Repeat for tilt_up and tilt_down with the variable tilt and a Servo block on S2, then a Sleep of 0.05 s. Each If/Else, Servo and Sleep hangs off the bottom output of the block before it.",
     ],
-    minutes: 30,
+    minutes: 45,
   },
 };

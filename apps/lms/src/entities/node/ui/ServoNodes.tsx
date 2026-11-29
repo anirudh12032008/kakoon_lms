@@ -12,7 +12,7 @@ import {
   COLORS,
 } from "./BaseNode";
 import { AngleDial, MotorIcon, SmoothSlider, SpeedVarInput } from "./_shared";
-import { SERVO_MODELS, SERVO_MODEL_ORDER, OLED } from "@/entities/board";
+import { SERVO_MODELS, SERVO_MODEL_ORDER, OLED, useBoard } from "@/entities/board";
 import type { ServoModelId, ServoType } from "@/entities/board";
 
 // ─── Board hardware constants ──────────────────────────────────────────────────
@@ -25,7 +25,11 @@ const SERVO_PORTS = {
 
 type ServoKey = keyof typeof SERVO_PORTS;
 
-const SERVO_OPTIONS = (Object.keys(SERVO_PORTS) as ServoKey[]).map(k => ({ label: SERVO_PORTS[k].label, value: k }));
+/** Port choices with the selected board's real signal pins (S1 is pin 9 on an Uno, 13 on an ESP32 DevKit). */
+function useServoOptions() {
+  const pins = useBoard().servoPins;
+  return (Object.keys(SERVO_PORTS) as ServoKey[]).map(k => ({ label: `${k} (${pins[k] ?? SERVO_PORTS[k].pin})`, value: k }));
+}
 
 const SERVO_MODEL_OPTIONS = SERVO_MODEL_ORDER.map(k => ({ label: SERVO_MODELS[k].label, value: k }));
 const SERVO_PRIMARY = "var(--k-warning)";
@@ -92,6 +96,7 @@ function ContinuousSpeed({ speed, onChange, color, speedVar, onVarChange }: {
 }
 
 function ServoPinInfo({ servoKey }: { servoKey: ServoKey }) {
+  const pin = useBoard().servoPins[servoKey] ?? SERVO_PORTS[servoKey].pin;
   return (
     <div className="mx-3 mb-1 px-2.5 py-1.5 rounded-lg border border-[var(--k-border)] bg-[var(--k-base-200)]">
       <div className="flex items-center justify-between">
@@ -99,7 +104,7 @@ function ServoPinInfo({ servoKey }: { servoKey: ServoKey }) {
         <span className="text-[11px] font-mono text-[var(--k-warning)]">locked</span>
       </div>
       <div className="flex gap-2 mt-0.5">
-        <span className="text-[11px] text-[var(--k-muted)]">GPIO <span className="text-[var(--k-text)] font-mono">{SERVO_PORTS[servoKey].pin}</span></span>
+        <span className="text-[11px] text-[var(--k-muted)]">GPIO <span className="text-[var(--k-text)] font-mono">{pin}</span></span>
       </div>
     </div>
   );
@@ -107,6 +112,7 @@ function ServoPinInfo({ servoKey }: { servoKey: ServoKey }) {
 
 // ─── Servo Motor ──────────────────────────────────────────────────────────────
 export function ServoMotorNode() {
+  const servoOptions = useServoOptions();
   const [servoPort, setServoPort]   = useNodeField<ServoKey>("servoPort", "S1");
   const [servoModel, setServoModel] = useNodeField<ServoModelId>("servoModel", "mg90s");
   const [servoType, setServoType]   = useNodeField<ServoType>("servoType", "180");
@@ -118,7 +124,7 @@ export function ServoMotorNode() {
   return (
     <BaseNode title="Servo Motor" color={SERVO_PRIMARY} icon={<MotorIcon />} width="240px">
       <NodeField label="Servo Port">
-        <SelectInput value={servoPort} onChange={v => setServoPort(v as ServoKey)} compact options={SERVO_OPTIONS} />
+        <SelectInput value={servoPort} onChange={v => setServoPort(v as ServoKey)} compact options={servoOptions} />
       </NodeField>
       <AdvancedSection>
         <ServoPinInfo servoKey={servoPort} />
@@ -140,6 +146,7 @@ export function ServoMotorNode() {
 
 // ─── Servo Motor Advance ──────────────────────────────────────────────────────
 export function ServoMotorAdvanceNode() {
+  const servoOptions = useServoOptions();
   const [servoPort, setServoPort] = useNodeField<ServoKey>("servoPort", "S1");
   const [servoModel, setServoModel] = useNodeField<ServoModelId>("servoModel", "mg90s");
   const [servoType, setServoType]   = useNodeField<ServoType>("servoType", "180");
@@ -158,7 +165,7 @@ export function ServoMotorAdvanceNode() {
   return (
     <BaseNode title="Servo Sweep" color={SERVO_PRIMARY} icon={<MotorIcon />} width="240px">
       <NodeField label="Servo Port">
-        <SelectInput value={servoPort} onChange={v => setServoPort(v as ServoKey)} compact options={SERVO_OPTIONS} />
+        <SelectInput value={servoPort} onChange={v => setServoPort(v as ServoKey)} compact options={servoOptions} />
       </NodeField>
       <AdvancedSection>
         <ServoPinInfo servoKey={servoPort} />
@@ -223,6 +230,7 @@ export function ServoMotorAdvanceNode() {
 
 // ─── Servo Controller ─────────────────────────────────────────────────────────
 export function ServoControllerNode() {
+  const servoOptions = useServoOptions();
   const [servoPort, setServoPort]   = useNodeField<ServoKey>("servoPort", "S1");
   const [servoModel, setServoModel] = useNodeField<ServoModelId>("servoModel", "mg90s");
   const [servoType, setServoType]   = useNodeField<ServoType>("servoType", "180");
@@ -252,7 +260,7 @@ export function ServoControllerNode() {
   return (
     <BaseNode title="Servo Controller" color={SERVO_PRIMARY} icon={<MotorIcon />} width="260px">
       <NodeField label="Servo Port">
-        <SelectInput value={servoPort} onChange={v => setServoPort(v as ServoKey)} compact options={SERVO_OPTIONS} />
+        <SelectInput value={servoPort} onChange={v => setServoPort(v as ServoKey)} compact options={servoOptions} />
       </NodeField>
       <AdvancedSection>
         <ServoPinInfo servoKey={servoPort} />
@@ -335,6 +343,7 @@ function defaultKeyframes(): Keyframe[] {
 }
 
 export function MultiServoSequencerNode() {
+  const servoOptions = useServoOptions();
   const [s1port, setS1port] = useNodeField<ServoKey>("s1port", "S1");
   const [s2port, setS2port] = useNodeField<ServoKey>("s2port", "S2");
   const [s3port, setS3port] = useNodeField<ServoKey>("s3port", "S3");
@@ -390,7 +399,7 @@ export function MultiServoSequencerNode() {
           <NodeField key={i} label={`Servo ${i + 1}`}>
             <div className="flex items-center gap-1.5">
               <div className="w-2 h-2 rounded-full flex-shrink-0" style={{ background: SERVO_COLORS[i] }} />
-              <SelectInput value={p} onChange={v => setters[i](v as ServoKey)} compact options={SERVO_OPTIONS} />
+              <SelectInput value={p} onChange={v => setters[i](v as ServoKey)} compact options={servoOptions} />
             </div>
           </NodeField>
         );
@@ -660,6 +669,7 @@ export function ArmCalibrationNode() {
 // Shared servo-output config (ports / limits / invert / slew / frame rate).
 // Self-contained - reads its own node fields.
 function ArmServoConfig({ pre }: { pre: string }) {
+  const servoOptions = useServoOptions();
   const [servoPorts, setServoPorts] = useNodeField<string[]>("servoPorts", ["S1", "S2", "S3", "S4"]);
   const [slew, setSlew]       = useNodeField<number>("slew", 0);
   const [frameMs, setFrameMs] = useNodeField<number>("frameMs", 20);
@@ -681,7 +691,7 @@ function ArmServoConfig({ pre }: { pre: string }) {
       </div>
       {[0, 1, 2, 3].map(i => (
         <NodeField key={i} label={`${pre}${i + 1}`}>
-          <SelectInput value={servoPorts[i]} onChange={v => setPort(i, v)} compact options={SERVO_OPTIONS} />
+          <SelectInput value={servoPorts[i]} onChange={v => setPort(i, v)} compact options={servoOptions} />
         </NodeField>
       ))}
       <NodeField label="Frame rate (ms)"><NumberInput value={frameMs} onChange={v => setFrameMs(Math.max(5, v))} /></NodeField>

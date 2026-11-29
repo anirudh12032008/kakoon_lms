@@ -1,4 +1,4 @@
-import { Fragment, Suspense, lazy, useEffect, useId, useMemo, useState, type ComponentType, type ReactNode } from "react";
+import { Suspense, lazy, useEffect, useId, useMemo, useState, type ComponentType, type ReactNode } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { ArrowLeft, ArrowRight, Check, ChevronRight, CircleCheck, Clock, Cpu, Lightbulb, NotebookPen, ShieldAlert, SquarePen, TriangleAlert, Wrench } from "lucide-react";
 import { DashboardHeader } from "@/pages/courses/ui/DashboardHeader";
@@ -19,9 +19,12 @@ import {
   type Block, type FlatBlock, type Lesson, type ModuleContent, type ModuleMeta, type Practice, type QuizItem,
 } from "../model/curriculum";
 import { useLessonNotes } from "../model/notes";
+import { localDay } from "../model/leitner";
+import { dueIds, qHash, qid, useQuizHistory } from "../model/quizHistory";
 import { LessonNotes } from "./LessonNotes";
 import { LessonSearch } from "./LessonSearch";
 import { ProgressBar } from "./ProgressBar";
+import { Rich } from "./Rich";
 
 // Lesson text is split per module so the Learn page stays light.
 const CONTENT = import.meta.glob<{ default: ModuleContent }>("../content/*.ts");
@@ -51,19 +54,6 @@ function useNoted(): Set<string> {
   return useMemo(() => new Set(Object.keys(notes ?? {})), [notes]);
 }
 
-/** Inline marks: **bold** and `code`. */
-function Rich({ text }: { text: string }) {
-  return (
-    <>
-      {text.split(/(\*\*[^*]+\*\*|`[^`]+`)/).map((part, i) =>
-        part.startsWith("**") ? <strong key={i} className="font-semibold text-body">{part.slice(2, -2)}</strong>
-        : part.startsWith("`") ? <code key={i} className="rounded bg-hover px-1 py-0.5 font-mono text-[0.9em] text-body">{part.slice(1, -1)}</code>
-        : <Fragment key={i}>{part}</Fragment>
-      )}
-    </>
-  );
-}
-
 function BoardSelect() {
   const boardId = useBoardStore((s) => s.boardId);
   const setBoard = useBoardStore((s) => s.setBoard);
@@ -80,6 +70,8 @@ function BoardSelect() {
 
 // ── Curriculum overview ─────────────────────────────────────────────────────
 function ModuleCard({ mod, number, done, noted, grouped }: { mod: ModuleMeta; number: number; done: Set<string>; noted: Set<string>; grouped?: boolean }) {
+  const { user } = useAuth();
+  const best = useQuizHistory((s) => s.byUser[user?.id ?? "guest"]?.tests[mod.id]);
   const Title = grouped ? "h4" : "h3"; // keeps heading levels in order under a direction heading
   const lessons = mod.lessons ?? [];
   const finished = lessons.filter((l) => done.has(l.id)).length;
@@ -96,6 +88,7 @@ function ModuleCard({ mod, number, done, noted, grouped }: { mod: ModuleMeta; nu
           {lessons.length === 0
             ? [!grouped && mod.track, mod.weeks && `about ${mod.weeks} weeks`].filter(Boolean).join(" · ") || "Outline"
             : finished === lessons.length ? "Completed" : `${finished} of ${lessons.length} lessons done`}
+          {best !== undefined && <span className="ml-2 rounded bg-raised px-1.5 py-0.5 text-[12px] text-body">Test {best}%</span>}
         </span>
       </div>
       <p className="mt-2 text-sm leading-relaxed text-sub">{mod.summary}</p>
@@ -146,6 +139,10 @@ export function LearnPage() {
   const done = useDone();
   const noted = useNoted();
   const next = LESSON_ORDER.find((l) => !done.has(l.id));
+  const { user } = useAuth();
+  const history = useQuizHistory((s) => s.byUser[user?.id ?? "guest"]);
+  const [today] = useState(() => localDay(new Date()));
+  const due = dueIds(history, today).length;
   return (
     <div className="h-full overflow-y-auto bg-page">
       <DashboardHeader />
@@ -159,6 +156,15 @@ export function LearnPage() {
             {done.size === 0 ? "Start the first lesson" : `Continue: ${next.title}`} <ArrowRight className="h-4 w-4" aria-hidden="true" />
           </Link>
         )}
+        <Link to="/learn/review" className="mt-4 flex min-h-11 items-center justify-between gap-3 rounded-lg border border-subtle bg-panel px-5 py-3 hover:bg-hover">
+          <span>
+            <span className="block text-sm font-semibold text-body">Review</span>
+            <span className="block text-[13px] leading-relaxed text-sub">
+              {due > 0 ? `${due} ${due === 1 ? "question" : "questions"} due today.` : "Nothing due today."} Module tests and mixed practice are open any time.
+            </span>
+          </span>
+          <ArrowRight className="h-4 w-4 shrink-0 text-sub" aria-hidden="true" />
+        </Link>
         <LessonSearch />
 
         {CURRICULUM.map((tier) => {
@@ -437,8 +443,10 @@ function rotation(it: QuizItem): number[] {
   return it.options.map((_, k) => (k + h) % n);
 }
 
-function Quiz({ items, onAllCorrect }: { items: QuizItem[]; onAllCorrect: () => void }) {
+function Quiz({ lessonId, items, onAllCorrect }: { lessonId: string; items: QuizItem[]; onAllCorrect: () => void }) {
   const uid = useId();
+  const { user } = useAuth();
+  const record = useQuizHistory((s) => s.answer);
   const [picked, setPicked] = useState<Record<number, number>>({});
   const allCorrect = items.every((it, i) => picked[i] === it.answer);
   useEffect(() => { if (allCorrect) onAllCorrect(); }, [allCorrect, onAllCorrect]);
@@ -456,7 +464,11 @@ function Quiz({ items, onAllCorrect }: { items: QuizItem[]; onAllCorrect: () => 
                     is not always in the same place, whatever order the author wrote. */}
                 {rotation(it).map((j) => { const opt = it.options[j]; return (
                   <label key={j} className={`flex min-h-11 cursor-pointer items-center gap-3 rounded-md border px-3 py-2 text-sm text-body ${choice === j ? "border-[var(--k-primary-text)] bg-raised" : "border-subtle hover:bg-hover"}`}>
-                    <input type="radio" name={`${uid}-${i}`} checked={choice === j} onChange={() => setPicked((p) => ({ ...p, [i]: j }))} className="radio radio-sm" />
+                    <input type="radio" name={`${uid}-${i}`} checked={choice === j} onChange={() => {
+                      // The first pick at a question is the try that counts for review; later picks only add attempts.
+                      record(user?.id ?? "guest", qid(lessonId, i), qHash(it.q), j === it.answer, choice === undefined);
+                      setPicked((p) => ({ ...p, [i]: j }));
+                    }} className="radio radio-sm" />
                     <span><Rich text={opt} /></span>
                   </label>
                 ); })}
@@ -558,7 +570,7 @@ export function LessonPage() {
                 {lesson.practice && <Section title="Practice"><PracticeCard practice={lesson.practice} /></Section>}
 
                 <Section title="Check your understanding">
-                  <Quiz key={lessonId} items={lesson.quiz} onAllCorrect={() => setPassedId(lessonId)} />
+                  <Quiz key={lessonId} lessonId={lessonId} items={lesson.quiz} onAllCorrect={() => setPassedId(lessonId)} />
                 </Section>
 
                 <div className="mt-10 flex flex-wrap items-center justify-between gap-3 border-t border-subtle pt-6">

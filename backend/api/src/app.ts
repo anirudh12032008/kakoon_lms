@@ -10,6 +10,7 @@ import { coursesRouter } from "./modules/courses/courses.routes";
 import { enrollmentsRouter } from "./modules/enrollments/enrollments.routes";
 import { arduinoRouter } from "./modules/arduino/arduino.routes";
 import { projectsRouter } from "./modules/projects/projects.routes";
+import { progressRouter } from "./modules/progress/progress.routes";
 import { notFound, errorHandler } from "./middleware/error";
 import { verifyAccessToken } from "./utils/tokens";
 
@@ -55,6 +56,7 @@ export function createApp() {
   app.use("/api/courses", coursesRouter);
   app.use("/api/enrollments", enrollmentsRouter);
   app.use("/api/projects", projectsRouter);
+  app.use("/api/progress", progressRouter);
   app.use("/api/arduino", arduinoRouter);
 
   app.use(notFound);

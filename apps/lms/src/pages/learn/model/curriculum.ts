@@ -331,6 +331,8 @@ export const useReadingMode = create<{ mode: ReadingMode; setMode: (m: ReadingMo
 interface LearnProgress {
   byUser: Record<string, string[]>;
   complete: (userId: string, lessonId: string) => void;
+  /** Adds lessons finished on another device (union; never removes). */
+  merge: (userId: string, lessonIds: string[]) => void;
 }
 
 export const useLearnProgress = create<LearnProgress>()(
@@ -341,6 +343,12 @@ export const useLearnProgress = create<LearnProgress>()(
         set((s) => {
           const done = s.byUser[userId] ?? [];
           return done.includes(lessonId) ? s : { byUser: { ...s.byUser, [userId]: [...done, lessonId] } };
+        }),
+      merge: (userId, lessonIds) =>
+        set((s) => {
+          const done = s.byUser[userId] ?? [];
+          const added = [...new Set(lessonIds)].filter((id) => !done.includes(id));
+          return added.length === 0 ? s : { byUser: { ...s.byUser, [userId]: [...done, ...added] } };
         }),
     }),
     { name: "codelab-learn-progress" }

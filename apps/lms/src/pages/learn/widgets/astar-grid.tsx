@@ -77,6 +77,7 @@ export default function AstarGrid() {
   const [step, setStep] = useState(Infinity); // Infinity = show the finished search
   const [running, setRunning] = useState(false);
   const paint = useRef<boolean | null>(null);
+  const [cur, setCur] = useState("0,0"); // the one cell in the tab order; arrow keys move it
 
   const trace = useMemo(() => search(walls, start, goal, algo === "dijkstra" ? "dijkstra" : heur, conn === "8"),
     [walls, start, goal, algo, heur, conn]);
@@ -137,6 +138,13 @@ export default function AstarGrid() {
       <div role="group" aria-label={`Grid, ${LESSON.length} rows by ${LESSON[0].length} columns`}
         className="mx-auto grid w-full max-w-[440px] touch-none select-none gap-px rounded border border-subtle bg-[var(--k-border)] p-px"
         style={{ gridTemplateColumns: `repeat(${LESSON[0].length}, minmax(0, 1fr))` }}
+        onKeyDown={(e) => {
+          const d = { ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1] }[e.key];
+          const from = (e.target as HTMLElement).dataset?.cell?.split(",").map(Number);
+          if (!d || !from) return;
+          e.preventDefault();
+          e.currentTarget.querySelector<HTMLElement>(`[data-cell="${from[0] + d[0]},${from[1] + d[1]}"]`)?.focus();
+        }}
         onPointerDown={(e) => { const c = cellAt(e); if (c) { (e.target as Element).releasePointerCapture?.(e.pointerId); apply(c[0], c[1], true); } }}
         onPointerMove={(e) => { if (e.buttons && paint.current !== null && tool === "wall") { const c = cellAt(e); if (c) apply(c[0], c[1], false); } }}
         onPointerUp={() => { paint.current = null; }} onPointerLeave={() => { paint.current = null; }}>
@@ -145,17 +153,18 @@ export default function AstarGrid() {
           const state = isS ? "start" : isG ? "goal" : wall ? "wall" : onPath.has(k) ? "path" : closed.has(k) ? "closed" : open.has(k) ? "open" : "free";
           const look = {
             start: ["S", "bg-success-tint text-success-c font-bold"], goal: ["G", "bg-error-tint text-error-c font-bold"],
-            wall: ["#", "bg-[var(--k-border-strong)] text-[var(--k-base-100)]"], path: ["*", "bg-success-tint text-success-c font-bold"],
-            closed: ["·", "bg-primary-tint text-primary-c"], open: ["o", "bg-warning-tint text-warning-c"], free: ["", "bg-panel"],
+            wall: ["#", "bg-[var(--k-muted)] text-[var(--k-base-100)]"], path: ["*", "bg-success-tint text-success-c font-bold"],
+            closed: ["·", "bg-primary-tint text-body"], open: ["o", "bg-warning-tint text-warning-c"], free: ["", "bg-panel"],
           }[state];
           return (
             <button key={k} type="button" data-cell={k} aria-label={`row ${r} column ${c}: ${state}`} aria-pressed={wall}
+              tabIndex={cur === k ? 0 : -1} onFocus={() => setCur(k)}
               onClick={(e) => { if (e.detail === 0) { apply(r, c, true); paint.current = null; } }}
               className={`aspect-square font-mono text-[13px] leading-none ${look[1]}`}>{look[0]}</button>
           );
         }))}
       </div>
-      <p className="text-center text-[12px] text-sub">S start, G goal, # wall, o open set, · closed set, * path. Rows count down from 0 at the top.</p>
+      <p className="text-center text-[12px] text-sub">S start, G goal, # wall, o open set, · closed set, * path. Rows count down from 0 at the top. Keyboard: arrow keys move between cells, Enter or Space applies the tool.</p>
 
       <div className="flex flex-wrap gap-2">
         <button type="button" className="btn btn-sm btn-primary" onClick={() => { if (done) setStep(0); setRunning((x) => !x || done); }}>{running ? "Pause" : "Run"}</button>

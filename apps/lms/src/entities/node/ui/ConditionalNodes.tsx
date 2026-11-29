@@ -4,7 +4,7 @@ import {
   TextInput,
   NumberInput,
   SelectInput,
-  useNodeField,
+  useNodeField, FieldName,
 } from "./BaseNode";
 
 // ─── If-Else ──────────────────────────────────────────────────────────────────
@@ -15,8 +15,8 @@ export function IfElseNode() {
   return (
     <IfElseNodeWrapper>
       <div className="flex items-center gap-2">
-        <TextInput value={left} onChange={setLeft} style={{ width: "95px" }} />
-        <SelectInput
+        <FieldName label="Value to test (variable or expression)"><TextInput value={left} onChange={setLeft} style={{ width: "95px" }} /></FieldName>
+        <FieldName label="Comparison"><SelectInput
           value={op}
           onChange={setOp}
           style={{ width: "55px" }}
@@ -28,8 +28,8 @@ export function IfElseNode() {
             { label: ">=", value: ">=" },
             { label: "<=", value: "<=" },
           ]}
-        />
-        <NumberInput value={right} onChange={setRight} style={{ width: "55px" }} />
+        /></FieldName>
+        <FieldName label="Number to compare with"><NumberInput value={right} onChange={setRight} style={{ width: "55px" }} /></FieldName>
       </div>
     </IfElseNodeWrapper>
   );

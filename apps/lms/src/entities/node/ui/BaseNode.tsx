@@ -259,6 +259,11 @@ export function makeHandleStyle(color: string) {
 // The visible label of the surrounding NodeField, so every shared input below gets
 // an accessible name without each block having to pass one.
 const FieldLabelContext = createContext<string | undefined>(undefined);
+
+/** Names the inputs inside it for screen readers when there is no visible label (e.g. the If-Else boxes). */
+export function FieldName({ label, children }: { label: string; children: React.ReactNode }) {
+  return <FieldLabelContext.Provider value={label}>{children}</FieldLabelContext.Provider>;
+}
 const FOCUS_RING = "focus-visible:ring-2 focus-visible:ring-[var(--k-primary)]";
 
 export function NodeField({ label, children }: { label?: string; children: ReactNode }) {

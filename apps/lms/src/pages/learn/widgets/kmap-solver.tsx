@@ -72,7 +72,7 @@ export function expression(n: number, ones: number[], dcs: number[]): string {
   return t.length ? t.map((p) => term(n, p)).join(" + ") : "0";
 }
 
-const STROKES = ["var(--k-primary)", "var(--k-error)", "var(--k-success)", "var(--k-warning)"];
+const STROKES = ["var(--k-primary-text)", "var(--k-error)", "var(--k-success)", "var(--k-warning)"];
 const DASHES = [undefined, "0.12 0.06", "0.04 0.05", "0.2 0.05 0.04 0.05"];
 
 /** Split a set of Gray positions on a circular axis of length len into contiguous runs [start, length]. */

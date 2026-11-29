@@ -51,7 +51,7 @@ export default function I2cBusScan() {
         {(Object.keys(DEVICES) as DevId[]).map((d) => (
           <div key={d} className="flex flex-wrap items-center gap-3">
             <label className="flex min-h-9 items-center gap-2 font-semibold">
-              <input type="checkbox" className="h-4 w-4 accent-[var(--k-primary)]" checked={on[d]} onChange={(e) => setOn({ ...on, [d]: e.target.checked })} />
+              <input type="checkbox" className="h-4 w-4 accent-[var(--k-primary-text)]" checked={on[d]} onChange={(e) => setOn({ ...on, [d]: e.target.checked })} />
               {DEVICES[d].name}
             </label>
             {DEVICES[d].options.length > 1 && on[d] && (
@@ -68,7 +68,7 @@ export default function I2cBusScan() {
           <rect x="6" y="20" width="84" height="50" rx="6" fill="none" stroke="var(--k-border-strong)" strokeWidth="2" />
           <text x="48" y="42" textAnchor="middle" className="text-body" fontWeight="600">{board === "uno" ? "Uno" : "ESP32"}</text>
           <text x="48" y="58" textAnchor="middle">controller</text>
-          <line x1="90" x2={W - 6} y1="32" y2="32" stroke="var(--k-primary)" strokeWidth="2" />
+          <line x1="90" x2={W - 6} y1="32" y2="32" stroke="var(--k-primary-text)" strokeWidth="2" />
           <line x1="90" x2={W - 6} y1="58" y2="58" stroke="var(--k-warning)" strokeWidth="2" strokeDasharray="6 3" />
           <text x={W - 8} y="27" textAnchor="end">SDA</text>
           <text x={W - 8} y="53" textAnchor="end">SCL</text>
@@ -76,13 +76,13 @@ export default function I2cBusScan() {
             const cx = 120 + slot * i + slot / 2, bad = addrsOf(d).some((a) => s.clashes.includes(a));
             return (
               <g key={d}>
-                <line x1={cx - 8} x2={cx - 8} y1="32" y2="84" stroke="var(--k-primary)" strokeWidth="2" />
+                <line x1={cx - 8} x2={cx - 8} y1="32" y2="84" stroke="var(--k-primary-text)" strokeWidth="2" />
                 <line x1={cx + 8} x2={cx + 8} y1="58" y2="84" stroke="var(--k-warning)" strokeWidth="2" strokeDasharray="6 3" />
                 <rect x={cx - slot / 2 + 6} y="84" width={slot - 12} height="56" rx="6" fill="none"
                   stroke={bad ? "var(--k-error)" : "var(--k-border-strong)"} strokeWidth={bad ? 3 : 2} />
                 <text x={cx} y="102" textAnchor="middle" className="text-body">{DEVICES[d].name.split(" ")[0]}</text>
                 <text x={cx} y="118" textAnchor="middle" fontFamily="monospace">{addrsOf(d).map(hex).join(" ")}</text>
-                {bad && <text x={cx} y="134" textAnchor="middle" fill="var(--k-error)" fontWeight="700">clash!</text>}
+                {bad && <text x={cx} y="134" textAnchor="middle" fill="var(--k-error-text)" fontWeight="700">clash!</text>}
               </g>
             );
           })}
